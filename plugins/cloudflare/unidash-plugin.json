@@ -1,0 +1,312 @@
+{
+  "schemaVersion": 1,
+  "id": "cloudflare",
+  "name": "Cloudflare",
+  "version": "1.0.0",
+  "description": "Zones, DNS records and Cloudflare Tunnels through the Cloudflare API v4.",
+  "author": "Mario Pizzano",
+  "license": "MIT",
+  "homepage": "https://github.com/mariopizzano/unidash/tree/main/plugins/cloudflare",
+  "categories": [
+    "network",
+    "dns"
+  ],
+  "keywords": [
+    "cloudflare",
+    "dns",
+    "tunnels",
+    "zones"
+  ],
+  "compatibility": {
+    "pluginApi": 1,
+    "unidash": ">=0.4.0"
+  },
+  "entry": "index.mjs",
+  "files": [
+    {
+      "path": "index.mjs",
+      "sha256": "a093f9709698955112320e71b88fe5a3833f81e2f6055817a4385fa726c5382a"
+    }
+  ],
+  "config": [
+    {
+      "key": "apiToken",
+      "label": "API token",
+      "type": "secret",
+      "required": true,
+      "env": "CLOUDFLARE_API_TOKEN",
+      "help": "Scoped API token. Zone:Read and DNS:Read are enough for zones/DNS; Cloudflare Tunnel:Read adds tunnels."
+    },
+    {
+      "key": "accountId",
+      "label": "Account ID",
+      "type": "string",
+      "env": "CLOUDFLARE_ACCOUNT_ID",
+      "help": "Optional. Required to list Cloudflare Tunnels."
+    },
+    {
+      "key": "apiBase",
+      "label": "API base URL",
+      "type": "url",
+      "default": "https://api.cloudflare.com/client/v4",
+      "help": "Change only for testing or a proxy."
+    }
+  ],
+  "tools": [
+    {
+      "name": "overview",
+      "title": "Cloudflare overview",
+      "description": "Zone summary, tunnel status (when accountId is set) and zone list.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "dns_records",
+      "title": "DNS records",
+      "description": "List DNS records for a zone by zone name or zoneId, optionally filtered by type and name.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "Zone name, for example example.com"
+          },
+          "zoneId": {
+            "type": "string",
+            "description": "Cloudflare zone id (alternative to zone)"
+          },
+          "type": {
+            "type": "string",
+            "description": "Record type filter",
+            "enum": [
+              "A",
+              "AAAA",
+              "CNAME",
+              "TXT",
+              "MX",
+              "NS",
+              "SRV",
+              "CAA"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Exact record name filter"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum records to return (1..500, default 100)",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "tunnels",
+      "title": "Cloudflare Tunnels",
+      "description": "List Cloudflare Tunnels and their connection counts for an account.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "Account id override; defaults to plugin config"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "ui": {
+    "tabs": [
+      {
+        "id": "overview",
+        "title": "Cloudflare",
+        "description": "Zones, tunnels and DNS lookup from the Cloudflare API.",
+        "sources": [
+          {
+            "id": "overview",
+            "tool": "overview"
+          }
+        ],
+        "widgets": [
+          {
+            "type": "stats",
+            "title": "Account",
+            "source": "overview",
+            "items": [
+              {
+                "label": "Zones",
+                "path": "summary.zones",
+                "format": "number"
+              },
+              {
+                "label": "Active zones",
+                "path": "summary.activeZones",
+                "format": "number"
+              },
+              {
+                "label": "Paused zones",
+                "path": "summary.pausedZones",
+                "format": "number"
+              },
+              {
+                "label": "Tunnels",
+                "path": "summary.tunnels",
+                "format": "number"
+              },
+              {
+                "label": "Healthy tunnels",
+                "path": "summary.healthyTunnels",
+                "format": "number"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Zones",
+            "source": "overview",
+            "path": "zones",
+            "columns": [
+              {
+                "key": "name",
+                "label": "Zone"
+              },
+              {
+                "key": "status",
+                "label": "Status",
+                "format": "badge",
+                "toneMap": {
+                  "active": "ok",
+                  "pending": "warn",
+                  "moved": "danger",
+                  "initializing": "idle"
+                }
+              },
+              {
+                "key": "paused",
+                "label": "Paused",
+                "format": "badge",
+                "toneMap": {
+                  "false": "ok",
+                  "true": "warn"
+                }
+              },
+              {
+                "key": "plan",
+                "label": "Plan"
+              },
+              {
+                "key": "nameServers",
+                "label": "Name servers"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Tunnels",
+            "source": "overview",
+            "path": "tunnels",
+            "columns": [
+              {
+                "key": "name",
+                "label": "Tunnel"
+              },
+              {
+                "key": "status",
+                "label": "Status",
+                "format": "badge",
+                "toneMap": {
+                  "healthy": "ok",
+                  "degraded": "warn",
+                  "down": "danger",
+                  "inactive": "idle"
+                }
+              },
+              {
+                "key": "connections",
+                "label": "Connections",
+                "format": "number"
+              },
+              {
+                "key": "createdAt",
+                "label": "Created",
+                "format": "datetime"
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "DNS lookup",
+            "description": "List DNS records for a zone. Uses the read-only dns_records tool.",
+            "tool": "dns_records",
+            "submitLabel": "Look up records",
+            "fields": [
+              {
+                "key": "zone",
+                "label": "Zone",
+                "type": "string",
+                "required": true,
+                "placeholder": "example.com"
+              },
+              {
+                "key": "type",
+                "label": "Type",
+                "type": "select",
+                "options": [
+                  {
+                    "label": "A",
+                    "value": "A"
+                  },
+                  {
+                    "label": "AAAA",
+                    "value": "AAAA"
+                  },
+                  {
+                    "label": "CNAME",
+                    "value": "CNAME"
+                  },
+                  {
+                    "label": "TXT",
+                    "value": "TXT"
+                  },
+                  {
+                    "label": "MX",
+                    "value": "MX"
+                  },
+                  {
+                    "label": "NS",
+                    "value": "NS"
+                  },
+                  {
+                    "label": "SRV",
+                    "value": "SRV"
+                  },
+                  {
+                    "label": "CAA",
+                    "value": "CAA"
+                  }
+                ]
+              },
+              {
+                "key": "name",
+                "label": "Record name",
+                "type": "string",
+                "placeholder": "www.example.com"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "content": "Configure accountId to see Cloudflare Tunnels in the overview. The token is stored server-side and never returned by the API."
+          }
+        ]
+      }
+    ]
+  }
+}

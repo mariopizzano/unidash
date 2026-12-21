@@ -1,0 +1,36 @@
+{
+  "name": "unidash",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Unified self-hosted infrastructure dashboard and MCP server for Proxmox VE, Proxmox Backup Server, Linux hosts and downloadable service plugins",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "probe": "tsx src/scripts/probe.ts",
+    "auth": "tsx src/scripts/auth.ts",
+    "plugins:manifests": "tsx src/scripts/plugin-manifests.ts",
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test src/core/config.test.ts src/core/coverage.test.ts src/core/findings.test.ts src/core/permissions.test.ts src/core/alerts.test.ts src/core/orphans.test.ts src/core/retention.test.ts src/core/jobs.test.ts src/core/jobs.integration.test.ts src/core/auth.test.ts src/core/npm.test.ts src/core/actions.test.ts src/core/actions.integration.test.ts src/core/aggregator.test.ts src/core/plugins/plugins.test.ts src/core/plugins/official.test.ts src/providers/pve/mapping.test.ts src/providers/pve/actions.test.ts src/providers/pbs/adapter.test.ts src/providers/pbs/admin.test.ts src/providers/pbs/actions.test.ts src/providers/host/mapping.test.ts src/providers/host/actions.test.ts src/http/server.test.ts src/http/auth.test.ts src/http/actions.test.ts src/http/actions.integration.test.ts src/http/jobs.test.ts src/http/contract.test.ts src/http/plugins.test.ts src/mcp/protocol.test.ts",
+    "ui:install": "npm --prefix ui ci",
+    "ui:dev": "npm --prefix ui run dev",
+    "ui:build": "npm --prefix ui run build",
+    "ui:typecheck": "npm --prefix ui run typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/ws": "^8.18.2",
+    "ajv": "^8.20.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "yaml": "^2.9.1"
+  },
+  "dependencies": {
+    "ws": "^8.23.3"
+  }
+}
