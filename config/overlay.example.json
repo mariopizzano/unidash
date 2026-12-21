@@ -1,0 +1,19 @@
+{
+  "_comment": "Copy to /etc/unidash/overlay.json. Keys may be a full uid, guest:<pve-guest-uid>, <instance>:<vmid>, or a bare vmid (single PVE instance only).",
+  "pve:pve-lab/ct/101": {
+    "role": "Example application",
+    "ports": ["80 http", "22 ssh"],
+    "addresses": [
+      { "label": "lan", "value": "10.0.0.10" },
+      { "label": "vpn", "value": "100.64.0.10" }
+    ],
+    "notes": "Replace this file with instance-specific documentation. Keep it out of version control."
+  },
+  "pve-lab:102": {
+    "role": "Legacy key example: instance plus vmid",
+    "ports": []
+  },
+  "guest:abcdefghijklmnopqrst": {
+    "role": "Stable PVE 9 guest uid example"
+  }
+}

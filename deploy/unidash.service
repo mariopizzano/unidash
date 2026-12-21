@@ -1,0 +1,35 @@
+[Unit]
+Description=unidash — read-only aggregation API
+Documentation=file:/opt/unidash/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=unidash
+Group=unidash
+WorkingDirectory=/opt/unidash
+EnvironmentFile=/etc/unidash/env
+Environment=UNIDASH_CONFIG=/etc/unidash/unidash.json
+ExecStart=/usr/bin/node /opt/unidash/dist/main.js
+Restart=on-failure
+RestartSec=5
+
+# --- hardening -------------------------------------------------------------
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+ReadWritePaths=/var/lib/unidash
+ReadOnlyPaths=/etc/unidash
+
+[Install]
+WantedBy=multi-user.target

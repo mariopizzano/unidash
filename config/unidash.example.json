@@ -1,0 +1,87 @@
+{
+  "_comment": "Copy to /etc/unidash/unidash.json. Secrets never belong here: use tokenEnv/secretEnv or tokenFile/secretFile.",
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8787,
+    "pollMs": 10000,
+    "dataDir": "/var/lib/unidash",
+    "logLevel": "info",
+    "gzip": true
+  },
+  "providers": [
+    {
+      "id": "pve-lab",
+      "type": "pve",
+      "url": "https://pve.example:8006",
+      "tokenEnv": "PVE_LAB_TOKEN_ID",
+      "secretEnv": "PVE_LAB_SECRET",
+      "insecureTls": false,
+      "required": true
+    },
+    {
+      "id": "pbs-lab",
+      "type": "pbs",
+      "url": "https://pbs.example:8007",
+      "tokenEnv": "PBS_LAB_TOKEN_ID",
+      "secretEnv": "PBS_LAB_SECRET",
+      "node": "localhost",
+      "required": false
+    },
+    {
+      "id": "host-a",
+      "type": "ssh-host",
+      "host": "host.example",
+      "user": "unidash-ro",
+      "keyFile": "/etc/unidash/ssh/id_ed25519",
+      "knownHostsFile": "/etc/unidash/ssh/known_hosts",
+      "port": 22,
+      "command": "/usr/local/bin/unidash-agent",
+      "hostKeyPolicy": "strict",
+      "required": false
+    }
+  ],
+  "coverage": {
+    "maxAgeDays": 7,
+    "minFailureDomains": 2,
+    "links": [
+      {
+        "pve": "pve-lab",
+        "pbs": "pbs-lab",
+        "datastores": ["local"]
+      }
+    ],
+    "failureDomains": {
+      "pbs-lab/local": "pbs-host-a",
+      "pve-lab/hdd2": "pve-host-a"
+    }
+  },
+  "rules": {
+    "storageWarnPct": 85,
+    "storageCritPct": 95,
+    "taskFailWindowHours": 24,
+    "requireOverlay": false
+  },
+  "actions": {
+    "confirmTtlSeconds": 60,
+    "dryRunTtlSeconds": 300
+  },
+  "alerts": {
+    "enabled": false,
+    "minSeverity": "high",
+    "repeatHours": 0,
+    "retryMinutes": 5,
+    "timeoutMs": 5000,
+    "targets": []
+  },
+  "features": {
+    "shell": false,
+    "hostShell": false,
+    "guestAdmin": false,
+    "npmWrite": false,
+    "pbsAdmin": false
+  },
+  "plugins": {
+    "registryUrl": "https://raw.githubusercontent.com/mariopizzano/unidash/main/plugins/registry.json"
+  },
+  "overlayFile": "/etc/unidash/overlay.json"
+}

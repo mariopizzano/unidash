@@ -1,0 +1,29 @@
+services:
+  unidash:
+    build: .
+    image: unidash:local
+    restart: unless-stopped
+    ports:
+      # loopback by default; change the left side only deliberately
+      - "127.0.0.1:8787:8787"
+    env_file:
+      - .env
+    environment:
+      UNIDASH_CONFIG: /config/unidash.json
+      UNIDASH_DATA_DIR: /data
+      UNIDASH_HOST: 0.0.0.0
+    volumes:
+      - ./config:/config:ro
+      - unidash-data:/data
+      # mount the SSH key directory if you use ssh-host providers:
+      # - ./secrets/ssh:/etc/unidash/ssh:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  unidash-data:
