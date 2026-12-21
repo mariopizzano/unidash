@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 1,
+  "id": "uptime-kuma",
+  "name": "Uptime Kuma",
+  "version": "1.0.0",
+  "description": "Read a public Uptime Kuma status page: overall state, monitor status, pings and uptime.",
+  "author": "Mario Pizzano",
+  "license": "MIT",
+  "homepage": "https://github.com/mariopizzano/unidash/tree/main/plugins/uptime-kuma",
+  "categories": [
+    "monitoring"
+  ],
+  "keywords": [
+    "uptime-kuma",
+    "status-page",
+    "monitoring"
+  ],
+  "compatibility": {
+    "pluginApi": 1,
+    "unidash": ">=0.4.0"
+  },
+  "entry": "index.mjs",
+  "files": [
+    {
+      "path": "index.mjs",
+      "sha256": "6d40c852c83d1baf249c1b800d8822bedecdf4780186319e186b63904585a025"
+    }
+  ],
+  "config": [
+    {
+      "key": "url",
+      "label": "Uptime Kuma URL",
+      "type": "url",
+      "required": true,
+      "default": "http://localhost:3001",
+      "placeholder": "http://192.168.1.169:3001",
+      "help": "Base URL reachable from the unidash server."
+    },
+    {
+      "key": "slug",
+      "label": "Status page slug",
+      "type": "string",
+      "required": true,
+      "default": "status",
+      "help": "Slug of a published public status page (the part after /status/)."
+    }
+  ],
+  "tools": [
+    {
+      "name": "overview",
+      "title": "Status page overview",
+      "description": "Overall status, monitor list with latest heartbeat, ping, 24h and 30d uptime.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "monitor",
+      "title": "Monitor detail",
+      "description": "One monitor from the public status page by numeric id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Monitor id from overview",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "ui": {
+    "tabs": [
+      {
+        "id": "overview",
+        "title": "Status page",
+        "description": "Public status page data from the configured Uptime Kuma instance.",
+        "sources": [
+          {
+            "id": "overview",
+            "tool": "overview"
+          }
+        ],
+        "widgets": [
+          {
+            "type": "stats",
+            "title": "Summary",
+            "source": "overview",
+            "items": [
+              {
+                "label": "Monitors",
+                "path": "summary.monitors",
+                "format": "number"
+              },
+              {
+                "label": "Up",
+                "path": "summary.up",
+                "format": "number"
+              },
+              {
+                "label": "Down",
+                "path": "summary.down",
+                "format": "number"
+              },
+              {
+                "label": "Pending",
+                "path": "summary.pending",
+                "format": "number"
+              },
+              {
+                "label": "Maintenance",
+                "path": "summary.maintenance",
+                "format": "number"
+              },
+              {
+                "label": "Overall",
+                "path": "summary.overall",
+                "toneMap": {
+                  "up": "ok",
+                  "degraded": "warn",
+                  "down": "danger",
+                  "unknown": "idle"
+                }
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Monitors",
+            "source": "overview",
+            "path": "monitors",
+            "columns": [
+              {
+                "key": "name",
+                "label": "Monitor"
+              },
+              {
+                "key": "group",
+                "label": "Group"
+              },
+              {
+                "key": "type",
+                "label": "Type"
+              },
+              {
+                "key": "status",
+                "label": "Status",
+                "format": "badge",
+                "toneMap": {
+                  "up": "ok",
+                  "down": "danger",
+                  "pending": "warn",
+                  "maintenance": "idle",
+                  "unknown": "idle"
+                }
+              },
+              {
+                "key": "pingMs",
+                "label": "Ping (ms)",
+                "format": "number"
+              },
+              {
+                "key": "uptime24h",
+                "label": "Uptime 24h",
+                "format": "percent"
+              },
+              {
+                "key": "uptime30d",
+                "label": "Uptime 30d",
+                "format": "percent"
+              },
+              {
+                "key": "lastCheck",
+                "label": "Last check"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "content": "Reads the public endpoints /api/status-page/{slug} and /api/status-page/heartbeat/{slug}. Publish the status page in Uptime Kuma and use its slug."
+          }
+        ]
+      }
+    ]
+  }
+}

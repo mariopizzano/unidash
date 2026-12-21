@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "id": "vaultwarden",
+  "name": "Vaultwarden",
+  "version": "1.0.0",
+  "description": "Vaultwarden liveness, version, client configuration and optional admin user overview.",
+  "author": "Mario Pizzano",
+  "license": "MIT",
+  "homepage": "https://github.com/mariopizzano/unidash/tree/main/plugins/vaultwarden",
+  "categories": [
+    "security"
+  ],
+  "keywords": [
+    "vaultwarden",
+    "bitwarden",
+    "passwords"
+  ],
+  "compatibility": {
+    "pluginApi": 1,
+    "unidash": ">=0.4.0"
+  },
+  "entry": "index.mjs",
+  "files": [
+    {
+      "path": "index.mjs",
+      "sha256": "25819b5547bcda02385f2b88253fbafab37cc7f3a5ea9f62956327dd89b2a799"
+    }
+  ],
+  "config": [
+    {
+      "key": "url",
+      "label": "Vaultwarden URL",
+      "type": "url",
+      "required": true,
+      "default": "http://localhost:8000",
+      "help": "Base URL reachable from the unidash server."
+    },
+    {
+      "key": "adminToken",
+      "label": "Admin token",
+      "type": "secret",
+      "env": "VAULTWARDEN_ADMIN_TOKEN",
+      "help": "Optional ADMIN_TOKEN from Vaultwarden. When set, the plugin also lists users via /admin/users (read-only)."
+    },
+    {
+      "key": "insecureTls",
+      "label": "Allow self-signed TLS",
+      "type": "boolean",
+      "default": false
+    }
+  ],
+  "tools": [
+    {
+      "name": "overview",
+      "title": "Vaultwarden overview",
+      "description": "Liveness, server version, client config and optional admin user summary.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "users",
+      "title": "Users",
+      "description": "List Vaultwarden users (requires adminToken). Secrets such as keys and security stamps are never returned.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ],
+  "ui": {
+    "tabs": [
+      {
+        "id": "overview",
+        "title": "Vaultwarden",
+        "description": "Liveness, version and optional user directory.",
+        "sources": [
+          {
+            "id": "overview",
+            "tool": "overview"
+          }
+        ],
+        "widgets": [
+          {
+            "type": "stats",
+            "title": "Server",
+            "source": "overview",
+            "items": [
+              {
+                "label": "Alive",
+                "path": "alive",
+                "toneMap": {
+                  "true": "ok",
+                  "false": "danger"
+                }
+              },
+              {
+                "label": "Version",
+                "path": "version"
+              },
+              {
+                "label": "Bitwarden API",
+                "path": "bitwardenVersion"
+              },
+              {
+                "label": "Features",
+                "path": "features.count",
+                "format": "number"
+              },
+              {
+                "label": "Users",
+                "path": "admin.total",
+                "format": "number"
+              },
+              {
+                "label": "Enabled users",
+                "path": "admin.enabled",
+                "format": "number"
+              },
+              {
+                "label": "2FA users",
+                "path": "admin.twoFactor",
+                "format": "number"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Users",
+            "source": "overview",
+            "path": "users",
+            "columns": [
+              {
+                "key": "email",
+                "label": "Email"
+              },
+              {
+                "key": "name",
+                "label": "Name"
+              },
+              {
+                "key": "enabled",
+                "label": "Enabled",
+                "format": "badge",
+                "toneMap": {
+                  "yes": "ok",
+                  "no": "idle"
+                }
+              },
+              {
+                "key": "twoFactor",
+                "label": "2FA",
+                "format": "badge",
+                "toneMap": {
+                  "yes": "ok",
+                  "no": "idle"
+                }
+              },
+              {
+                "key": "lastActive",
+                "label": "Last active"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "content": "Without adminToken the plugin only calls the public /alive, /api/version and /api/config endpoints. With adminToken it logs into /admin to read /admin/users and never returns private keys or security stamps."
+          }
+        ]
+      }
+    ]
+  }
+}
