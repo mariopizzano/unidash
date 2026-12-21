@@ -8,7 +8,7 @@
 ## Status
 
 - Phase 0, phases 1aÃ¢â‚¬â€œ1d, phase 2, phase 3 and **phase 4** are implemented (see
-  the implementation log). `npm run typecheck`, `npm test` (143 tests) and
+  the implementation log). `npm run typecheck`, `npm test` (146 tests) and
   `npm run build` are green.
 - The real-instance `npm run probe` has been executed over Tailscale:
   PVE 9.2.26 (27 resources: 1 node, 7 storage, 18 CT, 1 VM), PBS 4.2
@@ -252,6 +252,11 @@ Delivered in this pass:
     all seven official plugins against fake service APIs, HTTP+MCP end-to-end
     with write gating; 143 tests green, typecheck, backend build, UI typecheck
     and UI build green.
+  - MCP safe mode: persisted dashboard header switch (and
+    `GET /api/v1/mcp/status`, `POST /api/v1/mcp/safe-mode`) that forces every
+    MCP write tool, including write plugin tools, to be hidden and denied while
+    read tools stay available; audited as `mcp.safe_mode`, survives restarts,
+    reported in `initialize` instructions; 146 tests green.
 
 Pending:
 
