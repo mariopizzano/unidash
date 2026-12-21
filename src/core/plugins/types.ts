@@ -91,7 +91,7 @@ export interface PluginUiColumn {
 export interface PluginUiFormField {
   key: string;
   label: string;
-  type: 'string' | 'number' | 'boolean' | 'select';
+  type: 'string' | 'password' | 'number' | 'boolean' | 'select';
   required?: boolean;
   placeholder?: string;
   help?: string;
