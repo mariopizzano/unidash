@@ -543,3 +543,149 @@ test('dashboard API and MCP manage plugins end-to-end with write gating', async 
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+test('MCP safe mode hides and denies every write tool and persists across restarts', async () => {
+  const registry = await startRegistry();
+  const dataDir = mkdtempSync(join(tmpdir(), 'unidash-mcp-safe-mode-'));
+  let server: Awaited<ReturnType<typeof startServer>> | null = null;
+  try {
+    server = await startServer({
+      dataDir,
+      registryUrl: registry.url,
+      mcp: { token: TOKEN, allowWrite: true },
+    });
+    activeBase = server.baseUrl;
+
+    // Install and configure the demo plugin so it exposes a read and a write tool.
+    let response = await api('/api/v1/plugins/install', {
+      method: 'POST',
+      body: JSON.stringify({ id: 'demo' }),
+    });
+    assert.equal(response.status, 200);
+    response = await api('/api/v1/plugins/demo/config', {
+      method: 'POST',
+      body: JSON.stringify({ config: { token: 'safe-secret' } }),
+    });
+    assert.equal(response.status, 200);
+
+    response = await api('/api/v1/mcp/status');
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, {
+      enabled: true,
+      allowWrite: true,
+      safeMode: false,
+      writeEnabled: true,
+    });
+
+    let init = await rpc(server.baseUrl, { jsonrpc: '2.0', id: 100, method: 'initialize', params: {} });
+    assert.match(init.result.instructions, /Current MCP safe mode: off\./);
+    let list = await rpc(server.baseUrl, { jsonrpc: '2.0', id: 101, method: 'tools/list' });
+    let names: string[] = list.result.tools.map((tool: { name: string }) => tool.name);
+    assert.ok(names.includes('plugin_demo_write'));
+    assert.ok(names.includes('plugin_demo_echo'));
+    assert.ok(names.includes('plugin_install'));
+    assert.ok(names.includes('action_create'));
+
+    response = await api('/api/v1/mcp/safe-mode', {
+      method: 'POST',
+      body: JSON.stringify({ enabled: true }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, {
+      enabled: true,
+      allowWrite: true,
+      safeMode: true,
+      writeEnabled: false,
+    });
+
+    init = await rpc(server.baseUrl, { jsonrpc: '2.0', id: 102, method: 'initialize', params: {} });
+    assert.match(init.result.instructions, /Current MCP safe mode: ON/);
+    list = await rpc(server.baseUrl, { jsonrpc: '2.0', id: 103, method: 'tools/list' });
+    names = list.result.tools.map((tool: { name: string }) => tool.name);
+    for (const writeTool of [
+      'plugin_demo_write',
+      'plugin_install',
+      'plugin_uninstall',
+      'plugin_config_set',
+      'action_create',
+      'job_create',
+      'npm_create',
+      'pbs_s3_create',
+      'exec',
+      'console_ticket',
+    ]) {
+      assert.equal(names.includes(writeTool), false, `${writeTool} must be hidden in safe mode`);
+    }
+    assert.ok(names.includes('plugin_demo_echo'));
+    assert.ok(names.includes('plugins_list'));
+    assert.ok(names.includes('health'));
+    assert.ok(names.includes('audit'));
+
+    // Write tools are rejected as unknown, read tools keep working.
+    let rpcResponse = await rpc(server.baseUrl, {
+      jsonrpc: '2.0',
+      id: 104,
+      method: 'tools/call',
+      params: { name: 'plugin_demo_write', arguments: { value: 'blocked' } },
+    });
+    assert.equal(rpcResponse.error.code, -32602);
+    assert.match(rpcResponse.error.message, /unknown tool/);
+    rpcResponse = await rpc(server.baseUrl, {
+      jsonrpc: '2.0',
+      id: 105,
+      method: 'tools/call',
+      params: { name: 'plugin_demo_echo', arguments: { text: 'still-read-only' } },
+    });
+    const echo = JSON.parse(rpcResponse.result.content[0].text);
+    assert.equal(echo.args.text, 'still-read-only');
+
+    response = await api('/api/v1/mcp/safe-mode', {
+      method: 'POST',
+      body: JSON.stringify({ enabled: 'yes' }),
+    });
+    assert.equal(response.status, 400);
+
+    // Restart: safe mode is still on and persists.
+    await server.close();
+    server = await startServer({
+      dataDir,
+      registryUrl: registry.url,
+      mcp: { token: TOKEN, allowWrite: true },
+    });
+    activeBase = server.baseUrl;
+    response = await api('/api/v1/mcp/status');
+    assert.equal(response.body.safeMode, true);
+    assert.equal(response.body.writeEnabled, false);
+    list = await rpc(server.baseUrl, { jsonrpc: '2.0', id: 106, method: 'tools/list' });
+    names = list.result.tools.map((tool: { name: string }) => tool.name);
+    assert.equal(names.includes('plugin_demo_write'), false);
+    assert.equal(names.includes('plugin_demo_echo'), true);
+
+    // Turning safe mode off restores write tools immediately, without restart.
+    response = await api('/api/v1/mcp/safe-mode', {
+      method: 'POST',
+      body: JSON.stringify({ enabled: false }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.body.safeMode, false);
+    assert.equal(response.body.writeEnabled, true);
+    list = await rpc(server.baseUrl, { jsonrpc: '2.0', id: 107, method: 'tools/list' });
+    names = list.result.tools.map((tool: { name: string }) => tool.name);
+    assert.ok(names.includes('plugin_demo_write'));
+    assert.ok(names.includes('plugin_install'));
+
+    const audit = await new AuditLog(dataDir).tail(200);
+    const toggles = audit.filter((e) => e.action === 'mcp.safe_mode');
+    assert.deepEqual(
+      toggles.map((e) => [e.actor, e.target, e.result]),
+      [
+        ['web', 'on', 'ok'],
+        ['web', 'off', 'ok'],
+      ],
+    );
+  } finally {
+    if (server) await server.close();
+    await registry.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
