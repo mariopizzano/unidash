@@ -59,6 +59,16 @@ export function httpRaw(opts: HttpOptions): Promise<HttpResponse> {
     const u = new URL(opts.url);
     const isHttps = u.protocol === 'https:';
     const maxBytes = opts.maxBytes ?? 16 * 1024 * 1024;
+    const headers: Record<string, string | string[] | number | undefined> = { ...(opts.headers ?? {}) };
+    // Node only auto-chunks some methods; a DELETE/PUT with a body without
+    // Content-Length is sent as an invalid request. Always set it explicitly.
+    if (opts.body !== undefined) {
+      const hasLength = Object.keys(headers).some((key) => {
+        const lower = key.toLowerCase();
+        return lower === 'content-length' || lower === 'transfer-encoding';
+      });
+      if (!hasLength) headers['Content-Length'] = String(Buffer.byteLength(opts.body, 'utf8'));
+    }
 
     const requestOptions: https.RequestOptions = {
       protocol: u.protocol,
@@ -66,7 +76,7 @@ export function httpRaw(opts: HttpOptions): Promise<HttpResponse> {
       port: u.port || (isHttps ? 443 : 80),
       path: `${u.pathname}${u.search}`,
       method: opts.method ?? 'GET',
-      headers: opts.headers,
+      headers,
       timeout: opts.timeoutMs ?? 15_000,
       ...(isHttps ? { agent: agentFor(opts.insecureTls ?? false, opts.caFile) } : {}),
     };

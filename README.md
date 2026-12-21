@@ -182,11 +182,21 @@ currently ships:
 
 - **Uptime Kuma** - public status page monitors, pings and uptime
 - **Cloudflare** - zones, DNS records and Cloudflare Tunnels
-- **Home Assistant** - entity overview, search and service calls (write tool)
-- **Jellyfin** - server info, library counts, sessions and libraries
-- **Immich** - server version, asset counts, storage and per-user usage
-- **Garage S3** - cluster health, nodes, buckets and bucket details
+- **Home Assistant** - entity overview, search and service calls (write)
+- **Jellyfin** - server info, library counts, sessions and libraries; write
+  tools to create/delete users, set passwords, enable/disable users and
+  refresh the library
+- **Immich** - server version, asset counts, storage and per-user usage; write
+  tools for user administration, queue pause/resume and manual jobs
+- **Garage S3** - cluster health, nodes, buckets and bucket details; write
+  tools to create/delete buckets and access keys, configure static website
+  access and bucket quotas
 - **Vaultwarden** - liveness, version, client config and optional admin users
+  (read-only by design)
+
+Write tools are marked in each manifest, require confirmation in dashboard
+forms, are audited, need `UNIDASH_MCP_ALLOW_WRITE=true` for MCP calls and are
+hidden/denied while **MCP safe mode** is on.
 
 Plugin configuration fields marked `secret` are write-only, stored server-side
 (mode `0600`) and never returned by REST or MCP; an `env` fallback is supported

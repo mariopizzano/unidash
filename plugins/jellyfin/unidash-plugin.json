@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "jellyfin",
   "name": "Jellyfin",
-  "version": "1.0.0",
-  "description": "Jellyfin server info, library counts, active sessions and libraries.",
+  "version": "1.1.0",
+  "description": "Jellyfin server overview, library and session monitoring, user administration and library refresh.",
   "author": "Mario Pizzano",
   "license": "MIT",
   "homepage": "https://github.com/mariopizzano/unidash/tree/main/plugins/jellyfin",
@@ -14,7 +14,8 @@
     "jellyfin",
     "media",
     "sessions",
-    "libraries"
+    "libraries",
+    "users"
   ],
   "compatibility": {
     "pluginApi": 1,
@@ -24,7 +25,7 @@
   "files": [
     {
       "path": "index.mjs",
-      "sha256": "ab84513ae854d005cae5c82a6a0c465bc48c04c72ab9c72956bf09f579a39c64"
+      "sha256": "92a3e228d72f2dea2aa83b527f74bcd43243d6a61f105fc07ab2bebbd398a1ed"
     }
   ],
   "config": [
@@ -42,7 +43,7 @@
       "type": "secret",
       "required": true,
       "env": "JELLYFIN_API_KEY",
-      "help": "Dashboard → Advanced → API Keys. An administrator key is needed for library and system endpoints."
+      "help": "Dashboard → Advanced → API Keys. An administrator key is required for users, library and system endpoints."
     },
     {
       "key": "insecureTls",
@@ -76,6 +77,134 @@
       "name": "libraries",
       "title": "Libraries",
       "description": "Configured Jellyfin virtual folders/libraries.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "users",
+      "title": "List users",
+      "description": "Jellyfin users with admin, disabled and last activity information.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_user",
+      "title": "Create user",
+      "description": "Create a Jellyfin user (write). Optionally set a password and grant administrator privileges.",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Username",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "password": {
+            "type": "string",
+            "description": "Optional initial password",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "isAdmin": {
+            "type": "boolean",
+            "description": "Grant administrator privileges"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_password",
+      "title": "Set password",
+      "description": "Set a new password for a Jellyfin user (write). Identify the user by userId or username.",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "User id from the users tool"
+          },
+          "username": {
+            "type": "string",
+            "description": "Username (alternative to userId)"
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "New password",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "newPassword"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_user_enabled",
+      "title": "Enable / disable user",
+      "description": "Enable or disable a Jellyfin user through the user policy (write). Identify by userId or username.",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "User id from the users tool"
+          },
+          "username": {
+            "type": "string",
+            "description": "Username (alternative to userId)"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "true enables the user, false disables it"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_user",
+      "title": "Delete user",
+      "description": "Delete a Jellyfin user (write, destructive). Identify by userId or username.",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "User id from the users tool"
+          },
+          "username": {
+            "type": "string",
+            "description": "Username (alternative to userId)"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "refresh_library",
+      "title": "Refresh library",
+      "description": "Start a full Jellyfin library scan (write).",
+      "write": true,
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -201,6 +330,178 @@
           {
             "type": "text",
             "content": "Sessions and system info use the Jellyfin API with the configured key. Optional endpoints that fail are reported in overview warnings."
+          }
+        ]
+      },
+      {
+        "id": "admin",
+        "title": "Users & admin",
+        "description": "Jellyfin users and library administration. Write actions need an administrator API key and are blocked when MCP safe mode is on.",
+        "sources": [
+          {
+            "id": "users",
+            "tool": "users"
+          }
+        ],
+        "widgets": [
+          {
+            "type": "table",
+            "title": "Users",
+            "source": "users",
+            "path": "users",
+            "columns": [
+              {
+                "key": "name",
+                "label": "User"
+              },
+              {
+                "key": "id",
+                "label": "User id",
+                "format": "code"
+              },
+              {
+                "key": "isAdmin",
+                "label": "Admin",
+                "format": "badge",
+                "toneMap": {
+                  "true": "ok",
+                  "false": "idle"
+                }
+              },
+              {
+                "key": "isDisabled",
+                "label": "Disabled",
+                "format": "badge",
+                "toneMap": {
+                  "false": "ok",
+                  "true": "danger"
+                }
+              },
+              {
+                "key": "lastLogin",
+                "label": "Last login",
+                "format": "datetime"
+              },
+              {
+                "key": "lastActivity",
+                "label": "Last activity",
+                "format": "datetime"
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Create user",
+            "description": "Creates a Jellyfin user with an optional password.",
+            "tool": "create_user",
+            "submitLabel": "Create user",
+            "confirm": "Create this Jellyfin user?",
+            "fields": [
+              {
+                "key": "name",
+                "label": "Username",
+                "type": "string",
+                "required": true,
+                "placeholder": "username"
+              },
+              {
+                "key": "password",
+                "label": "Password",
+                "type": "password",
+                "help": "Optional; can be set later."
+              },
+              {
+                "key": "isAdmin",
+                "label": "Administrator",
+                "type": "boolean",
+                "default": false
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Set password",
+            "description": "Sets a new password for an existing user. Use the user id or the username.",
+            "tool": "set_password",
+            "submitLabel": "Set password",
+            "confirm": "Change the password for this Jellyfin user?",
+            "fields": [
+              {
+                "key": "userId",
+                "label": "User id",
+                "type": "string",
+                "placeholder": "id from the table"
+              },
+              {
+                "key": "username",
+                "label": "Username",
+                "type": "string",
+                "placeholder": "or username"
+              },
+              {
+                "key": "newPassword",
+                "label": "New password",
+                "type": "password",
+                "required": true
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Enable / disable user",
+            "tool": "set_user_enabled",
+            "submitLabel": "Update user state",
+            "confirm": "Apply this enabled/disabled state to the Jellyfin user?",
+            "fields": [
+              {
+                "key": "userId",
+                "label": "User id",
+                "type": "string",
+                "placeholder": "id from the table"
+              },
+              {
+                "key": "username",
+                "label": "Username",
+                "type": "string",
+                "placeholder": "or username"
+              },
+              {
+                "key": "enabled",
+                "label": "Enabled",
+                "type": "boolean",
+                "default": true
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Delete user",
+            "description": "Destructive: deletes the Jellyfin user. Use the user id or the username.",
+            "tool": "delete_user",
+            "submitLabel": "Delete user",
+            "confirm": "Delete this Jellyfin user? This cannot be undone.",
+            "fields": [
+              {
+                "key": "userId",
+                "label": "User id",
+                "type": "string",
+                "placeholder": "id from the table"
+              },
+              {
+                "key": "username",
+                "label": "Username",
+                "type": "string",
+                "placeholder": "or username"
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Library scan",
+            "tool": "refresh_library",
+            "submitLabel": "Start library scan",
+            "confirm": "Start a full Jellyfin library scan now?",
+            "fields": []
           }
         ]
       }
