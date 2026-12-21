@@ -1,0 +1,2832 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="format-detection" content="telephone=no" />
+<meta name="color-scheme" content="light dark" />
+<script>
+  (function () {
+    var theme = 'light';
+    try {
+      var saved = window.localStorage.getItem('unidash-theme');
+      if (saved === 'dark' || saved === 'light') {
+        theme = saved;
+      } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        theme = 'dark';
+      }
+    } catch (error) {
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) theme = 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', theme);
+  })();
+</script>
+<title>unidash — dashboard sketch</title>
+<meta name="description" content="Structural sketch of the unidash dashboard: overview, guests, backup coverage, hosts, VPS management, tasks and audit, with light and dark themes on sample data." />
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+  /* OD-LAYOUT-PRIMITIVES v1 — structure only: display, flex/grid, overflow, wrapping, ratio, geometry.
+     Put this @layer first; product CSS outside the layer wins ordinary layout rules.
+     Native hidden and closed-dialog states take precedence over component display rules. */
+  @layer od-layout {
+    [hidden]:not([hidden="until-found" i]) { display: none !important; }
+    dialog:not([open]) { display: none !important; }
+
+    :where(.od-stack,.od-row,.od-row-top,.od-cluster,.od-grid,.od-field,.od-stat,.od-cell,.od-tile) > :where(*) { min-width: 0; }
+
+    /* containers */
+    .od-stack   { display: flex; flex-direction: column; gap: var(--od-gap, 8px); }
+    .od-row     { display: flex; align-items: center; gap: var(--od-gap, 8px); }
+    .od-row-top { display: flex; align-items: flex-start; gap: var(--od-gap, 8px); }
+    .od-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--od-gap, 8px); }
+    .od-fill    { flex: 1 1 0; min-width: 0; }
+    .od-fixed   { flex: none; }
+    .od-grid    { display: grid; gap: var(--od-gap, 12px); grid-template-columns: repeat(var(--od-cols, 3), minmax(0, 1fr)); }
+
+    /* stacked information: each piece is its own line — never sibling inline spans */
+    .od-stat, .od-field, .od-cell { display: grid; gap: var(--od-gap, 2px); }
+    :where(.od-stat,.od-field,.od-cell) > :where(*) { display: block; }
+    .od-tile { display: grid; grid-template-rows: auto 1fr; }
+    :where(.od-tile) > :where(*) { display: block; }
+
+    /* media keeps its intrinsic ratio by default; never a distorted or cropped
+       cover by accident. height:auto lets the ratio win over an <img height="…">
+       attribute. Cropping to a uniform box is an explicit opt-in: set --od-ratio
+       AND add .od-media-cover together (per the core rule, only where a crop is
+       deliberate — tile thumbs, decorative fills — never on full-frame content). */
+    .od-media { display: block; width: 100%; height: auto; aspect-ratio: var(--od-ratio, auto); }
+    .od-media-cover { object-fit: cover; }
+
+    /* functional inline SVG icons opt into bounded geometry; content SVGs keep their own */
+    .od-icon { display: inline-block; inline-size: var(--od-icon-size, 1em); block-size: var(--od-icon-size, 1em); flex: none; }
+
+    /* data text only — authored copy is rewritten to its budget instead */
+    .od-truncate { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .od-clamp-2, .od-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+    .od-clamp-2 { -webkit-line-clamp: 2; }
+    .od-clamp-3 { -webkit-line-clamp: 3; }
+    .od-lines-2 { min-height: calc(2 * 1.4em); }   /* block-level reservation for a shared baseline */
+    .od-nowrap  { white-space: nowrap; }           /* 数字+单位 · 价格+起 · 日期+星期 */
+    .od-keep    { word-break: keep-all; overflow-wrap: anywhere; } /* CJK labels break at spaces / <wbr> first */
+
+    /* screen skeleton (optional): bars take their own space, the middle scrolls — no padding guessed for chrome */
+    .od-screen { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+    .od-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+
+    /* horizontal rail: the next item peeks at the edge; trailing room survives overflow */
+    .od-rail { display: flex; gap: var(--od-gap, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+               padding-inline: var(--od-rail-pad, 16px); scroll-padding-inline: var(--od-rail-pad, 16px); }
+    .od-rail::-webkit-scrollbar { display: none; }
+    :where(.od-rail) > :where(*) { flex: none; scroll-snap-align: start; }
+    :where(.od-rail) > :where(:last-child) { margin-inline-end: var(--od-rail-pad, 16px); }
+
+    .od-spacer { flex: none; visibility: hidden; pointer-events: none; }
+    .od-touch  { min-width: 44px; min-height: 44px; }
+  }
+  :root [hidden]:where(:not([hidden="until-found" i])) { display: none; }
+  /* /OD-LAYOUT-PRIMITIVES v1 */
+
+  :root {
+    --bg: #eef6ff;
+    --surface: rgba(255, 255, 255, 0.74);
+    --surface-warm: rgba(238, 246, 255, 0.72);
+    --fg: #102033;
+    --fg-2: #34465f;
+    --muted: #5b6c86;
+    --meta: #2f6fe4;
+    --border: rgba(255, 255, 255, 0.64);
+    --border-soft: rgba(16, 32, 51, 0.08);
+    --accent: #4f8cff;
+    --accent-strong: #1856ff;
+    --accent-on: #ffffff;
+    --accent-hover: color-mix(in oklab, var(--accent), black 8%);
+    --accent-active: color-mix(in oklab, var(--accent), black 14%);
+    --success: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+    --font-body: "Plus Jakarta Sans", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    --text-xs: 12px;
+    --text-sm: 14px;
+    --text-base: 16px;
+    --text-lg: 18px;
+    --text-xl: 24px;
+    --text-2xl: 36px;
+    --text-3xl: 54px;
+    --text-4xl: 76px;
+    --leading-body: 1.55;
+    --leading-tight: 1.12;
+    --tracking-display: -0.025em;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-12: 48px;
+    --radius-sm: 14px;
+    --radius-md: 20px;
+    --radius-lg: 28px;
+    --radius-pill: 9999px;
+    --elev-raised: 0 24px 80px rgba(79, 140, 255, 0.16);
+    --focus-ring: 0 0 0 4px rgba(79, 140, 255, 0.28);
+    --motion-fast: 180ms;
+    --motion-base: 280ms;
+    --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+    --container-max: 1420px;
+    --sidebar-w: 262px;
+
+    /* states */
+    --ok-ink: #0d6b41;
+    --ok-bg: #e4f6ec;
+    --amber-ink: #7d5000;
+    --amber-bg: #fdf1d6;
+    --orange-ink: #8f3f00;
+    --orange-bg: #fde9d8;
+    --red-ink: #a40f27;
+    --red-bg: #fce7eb;
+    --blue-ink: #16408f;
+    --blue-bg: #e6eeff;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(880px 620px at 6% -4%, rgba(79, 140, 255, 0.26), transparent 62%),
+      radial-gradient(760px 520px at 98% 6%, rgba(34, 197, 94, 0.12), transparent 58%),
+      radial-gradient(640px 420px at 60% 108%, rgba(56, 189, 248, 0.16), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: var(--leading-body);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4, p, ul, ol { margin: 0; }
+  h1, h2, h3, h4 { font-family: var(--font-display); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); }
+  ul, ol { padding: 0; list-style: none; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  a { color: var(--accent-strong); }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  :where(button, a, input, select):focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+    border-radius: var(--radius-sm);
+  }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .tiny { font-size: var(--text-xs); }
+  .muted { color: var(--muted); }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+  /* ---------- shell ---------- */
+  .app {
+    display: grid;
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+    min-height: 100vh;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding: var(--space-6) var(--space-5) var(--space-5);
+    background: rgba(255, 255, 255, 0.58);
+    border-right: 1px solid rgba(255, 255, 255, 0.75);
+    box-shadow: 1px 0 0 rgba(16, 32, 51, 0.04);
+    backdrop-filter: blur(24px) saturate(130%);
+    -webkit-backdrop-filter: blur(24px) saturate(130%);
+  }
+
+  .brand { display: flex; align-items: center; gap: var(--space-3); }
+  .brand-mark {
+    width: 38px; height: 38px; flex: none;
+    display: grid; place-items: center;
+    border-radius: 12px;
+    background: linear-gradient(150deg, #1856ff, #4f8cff 55%, #7cc4ff);
+    box-shadow: 0 8px 24px rgba(24, 86, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  }
+  .brand-name { font-size: var(--text-lg); font-weight: 800; letter-spacing: -0.03em; }
+  .brand-meta { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
+  .tag-sketch {
+    display: inline-flex; align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background: rgba(24, 86, 255, 0.10);
+    border: 1px solid rgba(24, 86, 255, 0.20);
+    color: #12347f;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .nav { display: flex; flex-direction: column; gap: 4px; }
+  .nav-label {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin: var(--space-2) var(--space-3) var(--space-1);
+  }
+  .nav-btn {
+    display: flex; align-items: center; gap: 10px;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--fg-2);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: left;
+    transition: background-color var(--motion-fast) var(--ease-standard),
+                color var(--motion-fast) var(--ease-standard),
+                border-color var(--motion-fast) var(--ease-standard);
+  }
+  .nav-btn:hover { background: rgba(255, 255, 255, 0.72); color: var(--fg); }
+  .nav-btn[aria-current="page"] {
+    background: rgba(255, 255, 255, 0.9);
+    border-color: rgba(24, 86, 255, 0.18);
+    color: var(--fg);
+    box-shadow: 0 6px 18px rgba(24, 86, 255, 0.10);
+  }
+  .nav-btn[aria-current="page"] .od-icon { color: var(--accent-strong); }
+  .nav-btn .od-icon { color: #7c8ba3; }
+  .nav-count {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    background: rgba(16, 32, 51, 0.05);
+    border-radius: var(--radius-pill);
+    padding: 1px 7px;
+  }
+
+  .side-card {
+    margin-top: auto;
+    padding: var(--space-4);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+  .side-card-title { font-size: 13px; font-weight: 700; margin-top: 6px; }
+  .side-card-text { color: var(--muted); font-size: 12px; line-height: 1.5; margin-top: 4px; }
+  .side-card-foot { margin-top: var(--space-3); }
+
+  .eyebrow {
+    color: var(--meta);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
+  .dot-ok { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14); }
+  .dot-warn { background: #d97706; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14); }
+  .dot-danger { background: #dc2636; box-shadow: 0 0 0 3px rgba(220, 38, 54, 0.14); }
+  .dot-idle { background: #94a3b8; box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.16); }
+
+  /* ---------- workspace ---------- */
+  .workspace { min-width: 0; display: flex; flex-direction: column; }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-8);
+    background: rgba(238, 246, 255, 0.72);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+  }
+  .topbar-title { min-width: 0; }
+  .topbar h1 {
+    font-size: clamp(22px, 2.4vw, 30px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .topbar-sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 2px;
+    max-width: 62ch;
+  }
+  .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); flex: none; }
+  .live {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.6);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--fg-2);
+    white-space: nowrap;
+  }
+
+  .content {
+    width: 100%;
+    max-width: var(--container-max);
+    margin: 0 auto;
+    padding: var(--space-6) var(--space-8) var(--space-12);
+  }
+
+  .view { animation: viewIn 260ms var(--ease-standard) both; }
+  @keyframes viewIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* ---------- primitives ---------- */
+  .panel {
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--elev-raised);
+    padding: var(--space-5) var(--space-6);
+    backdrop-filter: blur(20px) saturate(125%);
+    -webkit-backdrop-filter: blur(20px) saturate(125%);
+  }
+  .panel-tight { padding: var(--space-4) var(--space-5); }
+  .panel-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+  }
+  .panel-title { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .panel-sub { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+  .panel-foot {
+    margin-top: var(--space-4);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-soft);
+    display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+    font-size: 12px; color: var(--muted);
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 42px;
+    padding: 0 16px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    font-size: 13.5px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color var(--motion-fast) var(--ease-standard),
+                border-color var(--motion-fast) var(--ease-standard),
+                color var(--motion-fast) var(--ease-standard),
+                transform var(--motion-fast) var(--ease-standard),
+                box-shadow var(--motion-fast) var(--ease-standard);
+  }
+  .btn-secondary {
+    background: rgba(255, 255, 255, 0.85);
+    border-color: rgba(16, 32, 51, 0.10);
+    color: var(--fg);
+    box-shadow: 0 2px 8px rgba(16, 32, 51, 0.05);
+  }
+  .btn-secondary:hover { border-color: rgba(24, 86, 255, 0.45); color: var(--accent-strong); }
+  .btn-primary { background: var(--accent-strong); color: var(--accent-on); }
+  .btn-primary:hover { background: color-mix(in oklab, var(--accent-strong), black 8%); transform: translateY(-1px); }
+  .btn-sm { min-height: 34px; padding: 0 11px; font-size: 12.5px; border-radius: 10px; }
+  .btn:disabled { opacity: 0.6; cursor: default; transform: none; }
+  .btn-ghost {
+    background: transparent;
+    border-color: rgba(16, 32, 51, 0.12);
+    color: var(--fg-2);
+  }
+  .btn-ghost:hover { background: rgba(255, 255, 255, 0.85); color: var(--fg); }
+
+  .icon-btn {
+    display: inline-grid; place-items: center;
+    width: 38px; height: 38px;
+    border-radius: 12px;
+    border: 1px solid rgba(16, 32, 51, 0.10);
+    background: rgba(255, 255, 255, 0.8);
+    color: var(--fg-2);
+    transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+  }
+  .icon-btn:hover { background: #fff; color: var(--fg); }
+
+  .is-busy .od-icon { animation: spin 700ms linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .hint { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+  .hint strong { color: var(--fg-2); font-weight: 600; }
+
+  /* ---------- overview ---------- */
+  .overview-top { display: grid; gap: var(--space-4); }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  .kpi {
+    position: relative;
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid var(--border);
+    box-shadow: 0 10px 32px rgba(79, 140, 255, 0.10);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    display: grid;
+    gap: 2px;
+    animation: rowIn 260ms var(--ease-standard) both;
+    animation-delay: calc(var(--i, 0) * 40ms);
+  }
+  .kpi-label { color: var(--muted); font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+  .kpi-value { font-size: clamp(28px, 2.6vw, 36px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.15; margin-top: 6px; }
+  .kpi-note { font-size: 12.5px; color: var(--fg-2); margin-top: 2px; }
+  .kpi-foot { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+  .kpi-flag { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11.5px; font-weight: 600; color: var(--red-ink); }
+
+  .health-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .health-card {
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    display: grid;
+    gap: 6px;
+  }
+  .health-head { display: flex; align-items: center; gap: 8px; }
+  .health-name { font-size: 13.5px; font-weight: 800; letter-spacing: -0.01em; text-transform: uppercase; font-family: var(--font-mono); }
+  .health-state { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--ok-ink); }
+  .health-meta { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .health-detail { font-size: 12px; color: var(--fg-2); line-height: 1.45; }
+
+  .overview-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+  .overview-main, .overview-side { display: grid; gap: var(--space-4); min-width: 0; }
+
+  .cov-bar {
+    display: flex;
+    gap: 3px;
+    height: 10px;
+    margin: var(--space-2) 0 var(--space-4);
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+    background: rgba(16, 32, 51, 0.06);
+  }
+  .cov-seg { display: block; height: 100%; border-radius: 2px; }
+  .cov-seg:first-child { border-radius: var(--radius-pill) 2px 2px var(--radius-pill); }
+  .cov-seg:last-child { border-radius: 2px var(--radius-pill) var(--radius-pill) 2px; }
+  .bg-redundant { background: #17a165; }
+  .bg-single { background: #e0a11b; }
+  .bg-stale { background: #e07a2f; }
+  .bg-missing { background: #d42b40; }
+
+  .cov-legend { display: grid; gap: 2px; }
+  .cov-row {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .cov-row:last-child { border-bottom: 0; }
+  .cov-name { font-size: 13px; font-weight: 600; }
+  .cov-hint { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); }
+  .cov-count { font-family: var(--font-mono); font-size: 13px; font-weight: 600; }
+  .cov-pct { font-family: var(--font-mono); font-size: 11px; color: var(--muted); min-width: 38px; text-align: right; }
+
+  .storage-list { display: grid; gap: 12px; }
+  .storage-row { display: grid; gap: 5px; }
+  .storage-head { display: flex; align-items: baseline; gap: 8px; }
+  .storage-name { font-size: 13px; font-weight: 700; }
+  .storage-type { font-family: var(--font-mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .storage-val { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--fg-2); white-space: nowrap; }
+  .meter { height: 6px; border-radius: var(--radius-pill); background: rgba(16, 32, 51, 0.08); overflow: hidden; }
+  .meter > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #4f8cff, #1856ff); }
+  .meter.meter-warn > span { background: linear-gradient(90deg, #f0b429, #d97706); }
+  .meter.meter-pbs > span { background: linear-gradient(90deg, #38bdf8, #0e7490); }
+
+  .finding-list { display: grid; gap: 2px; }
+  .finding {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .finding:last-child { border-bottom: 0; padding-bottom: 0; }
+  .finding:first-child { padding-top: 0; }
+  .sev {
+    align-self: start;
+    justify-self: start;
+    padding: 3px 8px;
+    border-radius: 7px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-align: center;
+  }
+  .sev-high { background: var(--red-bg); color: var(--red-ink); }
+  .sev-medium { background: var(--amber-bg); color: var(--amber-ink); }
+  .sev-low { background: var(--blue-bg); color: var(--blue-ink); }
+  .sev-info { background: #eef1f6; color: #41536d; }
+  .finding-title { font-size: 13px; font-weight: 700; }
+  .finding-text { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 2px; }
+  .ref-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .ref-chip {
+    padding: 1px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(16, 32, 51, 0.12);
+    background: rgba(255, 255, 255, 0.7);
+    color: var(--fg-2);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    transition: border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+  }
+  .ref-chip:hover { border-color: var(--accent); color: var(--accent-strong); }
+
+  /* ---------- toolbar / tables ---------- */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+  .field { display: grid; gap: 5px; min-width: 0; }
+  .field-label {
+    color: var(--fg-2);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .input, .select {
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid rgba(16, 32, 51, 0.12);
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.82);
+    color: var(--fg);
+    font-size: 13.5px;
+    transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+  }
+  .input:hover, .select:hover { border-color: rgba(24, 86, 255, 0.35); }
+  .input:focus-visible, .select:focus-visible { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+  .search-field { flex: 1 1 240px; max-width: 360px; }
+  .select-field { flex: 0 0 auto; }
+  .select-field .select { min-width: 128px; }
+  .toolbar-spacer { margin-left: auto; }
+  .result-count {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    padding-bottom: 10px;
+  }
+
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 34px;
+    padding: 0 12px;
+    border: 1px solid rgba(16, 32, 51, 0.12);
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.6);
+    color: var(--fg-2);
+    font-size: 12px;
+    font-weight: 600;
+    transition: background-color var(--motion-fast) var(--ease-standard),
+                border-color var(--motion-fast) var(--ease-standard),
+                color var(--motion-fast) var(--ease-standard);
+  }
+  .chip:hover { border-color: rgba(24, 86, 255, 0.4); color: var(--fg); }
+  .chip[aria-pressed="true"] {
+    background: #e3ecff;
+    border-color: #9dbcff;
+    color: #12347f;
+  }
+  .chip-count { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
+  .chip[aria-pressed="true"] .chip-count { color: #12347f; }
+
+  .chip-state { background: transparent; }
+  .chip-state .dot { width: 7px; height: 7px; box-shadow: none; }
+  .chip-state[aria-pressed="true"] { background: rgba(255, 255, 255, 0.92); border-color: rgba(16, 32, 51, 0.18); color: var(--fg); }
+
+  .table-wrap { margin: 0 calc(var(--space-6) * -1) calc(var(--space-5) * -1); }
+  .table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .table caption { text-align: left; }
+  .table th {
+    padding: 9px var(--space-3);
+    border-top: 1px solid var(--border-soft);
+    border-bottom: 1px solid var(--border-soft);
+    background: rgba(238, 246, 255, 0.5);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .table th:first-child, .table td:first-child { padding-left: var(--space-6); }
+  .table th:last-child, .table td:last-child { padding-right: var(--space-6); }
+  .table td {
+    padding: 11px var(--space-3);
+    border-bottom: 1px solid var(--border-soft);
+    vertical-align: middle;
+  }
+  .table tbody tr {
+    transition: background-color var(--motion-fast) var(--ease-standard);
+    animation: rowIn 240ms var(--ease-standard) both;
+    animation-delay: calc(var(--i, 0) * 32ms);
+  }
+  @keyframes rowIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+  .table tbody tr:hover { background: rgba(79, 140, 255, 0.06); }
+  .table tbody tr:last-child td { border-bottom: 0; }
+  .table .vmid { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .cell-title { font-size: 13px; font-weight: 700; }
+  .cell-sub { color: var(--muted); font-size: 11.5px; max-width: 34ch; margin-top: 1px; }
+  .table td.right, .table th.right { text-align: right; }
+  .table td.nowrap { white-space: nowrap; }
+
+  .pill-kind {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(16, 32, 51, 0.10);
+    background: rgba(255, 255, 255, 0.6);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--fg-2);
+  }
+  .state { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .state .dot { width: 7px; height: 7px; box-shadow: none; }
+
+  .cov-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 9px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .cov-chip .dot { width: 6px; height: 6px; box-shadow: none; }
+  .cov-redundant { background: var(--ok-bg); color: var(--ok-ink); }
+  .cov-single { background: var(--amber-bg); color: var(--amber-ink); }
+  .cov-stale { background: var(--orange-bg); color: var(--orange-ink); }
+  .cov-missing { background: var(--red-bg); color: var(--red-ink); }
+
+  .empty {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding: var(--space-8) var(--space-5);
+    text-align: center;
+    border: 1px dashed rgba(16, 32, 51, 0.18);
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.4);
+    margin: var(--space-4) 0;
+  }
+  .empty-title { font-size: 14px; font-weight: 700; }
+  .empty-text { font-size: 12.5px; color: var(--muted); max-width: 44ch; }
+  .empty .btn { margin-top: 6px; }
+
+  /* ---------- backup ---------- */
+  .state-cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+  .state-card {
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.62);
+    display: grid;
+    gap: 2px;
+    animation: rowIn 260ms var(--ease-standard) both;
+    animation-delay: calc(var(--i, 0) * 40ms);
+  }
+  .state-card-top { display: flex; align-items: center; gap: 7px; }
+  .state-card-label { font-size: 12px; font-weight: 700; }
+  .state-card-value { font-size: 26px; font-weight: 800; letter-spacing: -0.035em; margin-top: 4px; }
+  .state-card-def { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+
+  .definition-line {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+    margin-bottom: var(--space-4);
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(238, 246, 255, 0.65);
+    border: 1px solid rgba(16, 32, 51, 0.06);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .definition-line .mono { color: var(--fg-2); font-size: 11px; }
+
+  .draft {
+    border: 1px dashed rgba(16, 32, 51, 0.22);
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.32);
+    padding: var(--space-5);
+  }
+  .draft-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .draft-title { font-size: 14px; font-weight: 700; margin-top: 8px; }
+  .draft-text { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-top: 3px; max-width: 60ch; }
+
+  /* ---------- host ---------- */
+  .host-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  .host-card { display: grid; gap: var(--space-4); align-content: start; }
+  .host-head { display: flex; align-items: flex-start; gap: 10px; }
+  .host-name { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; }
+  .host-role { color: var(--muted); font-size: 11.5px; }
+  .host-version { font-family: var(--font-mono); font-size: 11px; color: var(--fg-2); margin-top: 2px; }
+  .specs { display: grid; gap: 0; }
+  .spec {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 12px;
+  }
+  .spec:last-child { border-bottom: 0; }
+  .spec-label { color: var(--muted); }
+  .spec-value { font-weight: 600; text-align: right; font-family: var(--font-mono); font-size: 11px; }
+  .host-foot {
+    display: flex; align-items: center; gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-soft);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .hosts-bottom { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+
+  /* ---------- tasks ---------- */
+  .tasks-stats { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+  .mini-stat {
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.55);
+    font-size: 12px;
+    color: var(--muted);
+    display: flex; align-items: baseline; gap: 8px;
+  }
+  .mini-stat b { color: var(--fg); font-size: 17px; font-family: var(--font-display); letter-spacing: -0.02em; }
+
+  .audit-list { display: grid; gap: 0; }
+  .audit-item {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 12px;
+  }
+  .audit-item:last-child { border-bottom: 0; }
+  .audit-time { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); padding-top: 2px; }
+  .audit-action { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--fg-2); }
+  .audit-detail { color: var(--muted); font-size: 11.5px; margin-top: 1px; }
+  .audit-actor { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+  /* ---------- drawer ---------- */
+  dialog.drawer {
+    position: fixed;
+    inset: 0 0 0 auto;
+    margin: 0;
+    width: min(460px, 100vw);
+    max-width: 460px;
+    height: 100dvh;
+    max-height: 100dvh;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 24px 0 0 24px;
+    background: rgba(249, 252, 255, 0.94);
+    box-shadow: -30px 0 90px rgba(16, 32, 51, 0.22);
+    color: var(--fg);
+    overflow: hidden;
+  }
+  dialog.drawer[open] { animation: drawerIn var(--motion-base) var(--ease-standard); }
+  @keyframes drawerIn {
+    from { opacity: 0; transform: translateX(28px); }
+    to { opacity: 1; transform: none; }
+  }
+  dialog.drawer::backdrop {
+    background: rgba(16, 32, 51, 0.26);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+  }
+  .drawer-shell { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
+  .drawer-head {
+    display: flex; align-items: flex-start; gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border-bottom: 1px solid var(--border-soft);
+    background: rgba(255, 255, 255, 0.7);
+  }
+  .drawer-head-copy { min-width: 0; }
+  .drawer-title { font-size: 21px; font-weight: 800; letter-spacing: -0.03em; }
+  .drawer-id { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+  .drawer-body { overflow-y: auto; padding: var(--space-5); display: grid; gap: var(--space-5); align-content: start; }
+  .drawer-section { display: grid; gap: 10px; }
+  .drawer-section-title {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 6px 12px; font-size: 12.5px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; font-weight: 600; }
+  .port-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .port-chip {
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(16, 32, 51, 0.10);
+    background: rgba(255, 255, 255, 0.75);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--fg-2);
+  }
+  .usages { display: grid; gap: 12px; }
+  .usage-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 11.5px; }
+  .usage-label { color: var(--fg-2); font-weight: 600; }
+  .usage-val { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .note-box {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(238, 246, 255, 0.75);
+    border: 1px solid rgba(16, 32, 51, 0.07);
+    font-size: 12px;
+    color: var(--fg-2);
+    line-height: 1.55;
+  }
+  .readonly-line {
+    display: flex; align-items: center; gap: 8px;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-soft);
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+
+  /* ---------- toast ---------- */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 60;
+    transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px;
+    max-width: min(460px, calc(100vw - 32px));
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: rgba(16, 32, 51, 0.92);
+    color: #f4f8ff;
+    font-size: 12.5px;
+    box-shadow: 0 18px 50px rgba(16, 32, 51, 0.3);
+  }
+  .toast .dot { background: #7dd3fc; box-shadow: none; }
+
+  /* ---------- vps ---------- */
+  .vps-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+    margin-bottom: var(--space-4);
+  }
+  .vps-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .vps-kpi {
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.62);
+    display: grid;
+    gap: 2px;
+    align-content: start;
+  }
+  .vps-kpi .kpi-value { font-size: 26px; margin-top: 4px; }
+  .vps-kpi .kpi-value small { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+  .vps-kpi .kpi-note { font-size: 11.5px; }
+  .vps-facts { margin-top: 2px; }
+  .vps-identity .panel-head { margin-bottom: 12px; }
+
+  .cap-list { display: grid; }
+  .cap-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 12.5px;
+  }
+  .cap-row:last-child { border-bottom: 0; }
+  .cap-name { color: var(--fg-2); }
+
+  .res {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .res-ok { background: var(--ok-bg); color: var(--ok-ink); }
+  .res-auth { background: var(--amber-bg); color: var(--amber-ink); }
+  .res-redirect { background: var(--blue-bg); color: var(--blue-ink); }
+  .res-dead { background: var(--red-bg); color: var(--red-ink); }
+
+  .lock-note {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* ---------- theme ---------- */
+  html { color-scheme: light; }
+  html[data-theme="dark"] { color-scheme: dark; }
+
+  .theme-toggle .icon-sun { display: none; }
+  html[data-theme="dark"] .theme-toggle .icon-sun { display: inline-block; }
+  html[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+
+  html[data-theme="dark"] {
+    --bg: #0a1220;
+    --surface: rgba(20, 31, 50, 0.78);
+    --surface-warm: rgba(17, 27, 44, 0.75);
+    --fg: #e9eef7;
+    --fg-2: #b7c5da;
+    --muted: #9aabc4;
+    --meta: #82b1ff;
+    --border: rgba(255, 255, 255, 0.10);
+    --border-soft: rgba(255, 255, 255, 0.07);
+    --accent-strong: #2f6bff;
+    --focus-ring: 0 0 0 4px rgba(79, 140, 255, 0.38);
+    --elev-raised: 0 24px 80px rgba(2, 6, 16, 0.55);
+    --ok-ink: #7fe0aa;
+    --ok-bg: rgba(34, 197, 94, 0.16);
+    --amber-ink: #f4c869;
+    --amber-bg: rgba(245, 158, 11, 0.16);
+    --orange-ink: #f6a877;
+    --orange-bg: rgba(249, 115, 22, 0.16);
+    --red-ink: #ff9dab;
+    --red-bg: rgba(239, 68, 68, 0.18);
+    --blue-ink: #a9c7ff;
+    --blue-bg: rgba(79, 140, 255, 0.18);
+  }
+
+  html[data-theme="dark"] body {
+    background:
+      radial-gradient(880px 620px at 6% -4%, rgba(47, 107, 255, 0.24), transparent 62%),
+      radial-gradient(760px 520px at 98% 6%, rgba(34, 197, 94, 0.08), transparent 58%),
+      radial-gradient(640px 420px at 60% 108%, rgba(56, 189, 248, 0.10), transparent 60%),
+      var(--bg);
+  }
+
+  html[data-theme="dark"] .sidebar {
+    background: rgba(12, 21, 36, 0.84);
+    border-right-color: rgba(255, 255, 255, 0.06);
+    box-shadow: 1px 0 0 rgba(0, 0, 0, 0.35);
+  }
+  html[data-theme="dark"] .topbar {
+    background: rgba(10, 18, 32, 0.78);
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+  }
+  html[data-theme="dark"] .tag-sketch {
+    background: rgba(79, 140, 255, 0.16);
+    border-color: rgba(127, 176, 255, 0.32);
+    color: #bcd4ff;
+  }
+  html[data-theme="dark"] .nav-btn:hover { background: rgba(255, 255, 255, 0.06); color: var(--fg); }
+  html[data-theme="dark"] .nav-btn[aria-current="page"] {
+    background: rgba(79, 140, 255, 0.14);
+    border-color: rgba(127, 176, 255, 0.26);
+    color: var(--fg);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  }
+  html[data-theme="dark"] .nav-btn .od-icon { color: #8697b1; }
+  html[data-theme="dark"] .nav-count { background: rgba(255, 255, 255, 0.08); color: var(--muted); }
+  html[data-theme="dark"] .side-card {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: none;
+  }
+  html[data-theme="dark"] .panel,
+  html[data-theme="dark"] .kpi,
+  html[data-theme="dark"] .health-card,
+  html[data-theme="dark"] .state-card,
+  html[data-theme="dark"] .vps-kpi {
+    background: rgba(20, 31, 50, 0.72);
+    border-color: rgba(255, 255, 255, 0.09);
+  }
+  html[data-theme="dark"] .kpi { box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35); }
+  html[data-theme="dark"] .live {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.09);
+    color: var(--fg-2);
+  }
+  html[data-theme="dark"] .btn-secondary {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: var(--fg);
+    box-shadow: none;
+  }
+  html[data-theme="dark"] .btn-secondary:hover { border-color: rgba(127, 176, 255, 0.5); color: #bcd4ff; }
+  html[data-theme="dark"] .btn-ghost { border-color: rgba(255, 255, 255, 0.14); color: var(--fg-2); }
+  html[data-theme="dark"] .btn-ghost:hover { background: rgba(255, 255, 255, 0.07); color: var(--fg); }
+  html[data-theme="dark"] .icon-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: var(--fg-2);
+  }
+  html[data-theme="dark"] .icon-btn:hover { background: rgba(255, 255, 255, 0.12); color: var(--fg); }
+  html[data-theme="dark"] .input,
+  html[data-theme="dark"] .select {
+    background: rgba(9, 17, 30, 0.7);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: var(--fg);
+  }
+  html[data-theme="dark"] .input::placeholder { color: #7e8ea6; }
+  html[data-theme="dark"] .chip { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.12); color: var(--fg-2); }
+  html[data-theme="dark"] .chip:hover { border-color: rgba(127, 176, 255, 0.45); color: var(--fg); }
+  html[data-theme="dark"] .chip[aria-pressed="true"] {
+    background: rgba(47, 107, 255, 0.22);
+    border-color: rgba(127, 176, 255, 0.45);
+    color: #c9dbff;
+  }
+  html[data-theme="dark"] .chip[aria-pressed="true"] .chip-count { color: #c9dbff; }
+  html[data-theme="dark"] .chip-state[aria-pressed="true"] {
+    background: rgba(255, 255, 255, 0.10);
+    border-color: rgba(255, 255, 255, 0.18);
+    color: var(--fg);
+  }
+  html[data-theme="dark"] .table th { background: rgba(255, 255, 255, 0.04); }
+  html[data-theme="dark"] .table tbody tr:hover { background: rgba(79, 140, 255, 0.10); }
+  html[data-theme="dark"] .pill-kind,
+  html[data-theme="dark"] .ref-chip,
+  html[data-theme="dark"] .port-chip {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: var(--fg-2);
+  }
+  html[data-theme="dark"] .ref-chip:hover { border-color: var(--accent); color: #bcd4ff; }
+  html[data-theme="dark"] .cov-bar,
+  html[data-theme="dark"] .meter { background: rgba(255, 255, 255, 0.10); }
+  html[data-theme="dark"] .definition-line {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.07);
+  }
+  html[data-theme="dark"] .draft {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+  html[data-theme="dark"] .empty {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+  html[data-theme="dark"] .note-box {
+    background: rgba(79, 140, 255, 0.10);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+  html[data-theme="dark"] dialog.drawer {
+    background: rgba(12, 21, 36, 0.97);
+    border-left-color: rgba(255, 255, 255, 0.08);
+  }
+  html[data-theme="dark"] .drawer-head { background: rgba(255, 255, 255, 0.04); }
+  html[data-theme="dark"] .toast {
+    background: rgba(226, 236, 250, 0.96);
+    color: #0d1a2c;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  }
+  html[data-theme="dark"] .toast .dot { background: #2f6bff; }
+
+  @media (max-width: 1200px) {
+    .vps-top { grid-template-columns: 1fr; }
+  }
+
+  @media (pointer: coarse) {
+    .icon-btn { width: 44px; height: 44px; }
+    .btn-sm { min-height: 40px; }
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 1200px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .overview-split { grid-template-columns: 1fr; }
+    .host-grid { grid-template-columns: 1fr; }
+    .hosts-bottom { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 1024px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar {
+      position: static;
+      height: auto;
+      display: block;
+      padding: 14px 16px 10px;
+      border-right: 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.8);
+    }
+    .brand { margin-bottom: 10px; }
+    .nav { flex-direction: row; overflow-x: auto; gap: 4px; padding-bottom: 2px; scrollbar-width: none; }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav-label, .side-card, .nav-count { display: none; }
+    .nav-btn { flex: none; min-height: 40px; padding: 0 12px; font-size: 13px; }
+    .topbar { position: static; padding: var(--space-4) var(--space-5); flex-wrap: wrap; }
+    .topbar-actions { margin-left: 0; width: 100%; justify-content: space-between; }
+    .content { padding: var(--space-5) var(--space-5) var(--space-8); }
+    .state-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .health-grid { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 860px) {
+    body { font-size: 15px; }
+    .panel { padding: var(--space-4); border-radius: 22px; }
+    .table-wrap { margin: 0 calc(var(--space-4) * -1) calc(var(--space-4) * -1); }
+    .table thead { display: none; }
+    .table, .table tbody, .table tr, .table td { display: block; width: 100%; }
+    .table tr { padding: 8px 0; border-bottom: 1px solid var(--border-soft); }
+    .table tbody tr:last-child { border-bottom: 0; }
+    .table td {
+      display: grid;
+      grid-template-columns: 104px minmax(0, 1fr);
+      gap: 10px;
+      padding: 5px var(--space-4);
+      border: 0;
+      text-align: left !important;
+      align-items: baseline;
+    }
+    .table td:first-child, .table td:last-child { padding-left: var(--space-4); padding-right: var(--space-4); }
+    .table td::before {
+      content: attr(data-label);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .table td:last-child::before { content: ""; }
+    .table td:last-child { padding-top: 8px; }
+    .cell-sub { max-width: none; }
+    .kpi-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kpi { padding: 14px; }
+    .kpi-value { font-size: 26px; }
+    .state-cards { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .state-card-value { font-size: 22px; }
+    .toolbar { gap: 10px; }
+    .search-field { max-width: none; flex-basis: 100%; }
+    .select-field { flex: 1 1 40%; }
+    .select-field .select { width: 100%; min-width: 0; }
+    .result-count { padding-bottom: 0; margin-left: auto; }
+    .toolbar-spacer { display: none; }
+    .finding { grid-template-columns: 58px minmax(0, 1fr); gap: 10px; }
+    .cov-row { grid-template-columns: 8px minmax(0, 1fr) auto; }
+    .cov-pct { display: none; }
+    .drawer-head, .drawer-body { padding: var(--space-4); }
+  }
+
+  @media (max-width: 480px) {
+    .kpi-grid, .state-cards { grid-template-columns: 1fr; }
+    .topbar-actions .live { display: none; }
+    .topbar-sub { font-size: 12.5px; }
+    .content { padding-inline: 14px; }
+    .chip { min-height: 32px; padding: 0 10px; font-size: 11.5px; }
+    dialog.drawer { border-radius: 0; width: 100vw; max-width: none; }
+    .kv { grid-template-columns: 84px minmax(0, 1fr); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
+    .view, .table tbody tr, .kpi, .state-card { animation: none !important; opacity: 1 !important; transform: none !important; }
+  }
+
+  /* ---------- mobile refinements ---------- */
+  html { -webkit-tap-highlight-color: rgba(24, 86, 255, 0.14); }
+  .nav-btn, .chip, .btn, .icon-btn { touch-action: manipulation; }
+  .cell-title, .cell-sub, .kpi-note, .host-name, .cap-name { overflow-wrap: anywhere; }
+
+  @media (max-width: 1024px) {
+    .sidebar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 10px;
+      padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+    }
+    .sidebar .brand { margin: 0; gap: 0; }
+    .sidebar .brand > div { display: none; }
+    .sidebar .brand-mark { width: 32px; height: 32px; border-radius: 10px; }
+    .sidebar .nav {
+      min-width: 0;
+      flex-wrap: nowrap;
+      gap: 2px;
+      padding: 4px 2px;
+      scroll-snap-type: x proximity;
+      overscroll-behavior-x: contain;
+    }
+    .sidebar .nav-btn { min-height: 44px; padding: 0 11px; font-size: 13px; scroll-snap-align: center; }
+    .sidebar .nav-btn:active { transform: translateY(1px); }
+    .topbar {
+      position: static;
+      padding: 14px calc(16px + env(safe-area-inset-right)) 14px calc(16px + env(safe-area-inset-left));
+      gap: 10px;
+    }
+    .topbar-actions { margin-left: 0; width: 100%; justify-content: flex-end; gap: 8px; }
+    .topbar-actions .live { margin-right: auto; }
+    .content {
+      padding-top: 18px;
+      padding-bottom: calc(32px + env(safe-area-inset-bottom));
+      padding-left: calc(16px + env(safe-area-inset-left));
+      padding-right: calc(16px + env(safe-area-inset-right));
+    }
+  }
+
+  @media (max-width: 860px) {
+    .topbar h1 { font-size: 22px; }
+    .topbar-sub { font-size: 12.5px; max-width: none; }
+    .panel-head { flex-wrap: wrap; gap: 10px; }
+    .panel-foot { flex-wrap: wrap; gap: 6px 12px; }
+    .input, .select { font-size: 16px; } /* prevents iOS focus zoom */
+    .chip { min-height: 40px; }
+    .chip:active, .btn:active, .nav-btn:active { transform: translateY(1px); }
+    .ref-chip { min-height: 40px; display: inline-flex; align-items: center; padding: 0 10px; }
+    .definition-line { padding: 10px 12px; }
+    .table td { grid-template-columns: 92px minmax(0, 1fr); gap: 8px; font-size: 13.5px; }
+    .table td::before { font-size: 9px; }
+    .table .cell-title { font-size: 14px; }
+    .table .cell-sub { font-size: 12px; }
+    .table td:last-child { grid-template-columns: 1fr; padding-top: 6px; }
+    .table td:last-child::before { display: none; }
+    .table td:last-child > .btn { justify-self: start; }
+    .table td::before { grid-column: 1; grid-row: 1; }
+    .table td > * { grid-column: 2; }
+    .table td:last-child > * { grid-column: 1; }
+    .kpi-grid, .state-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .state-card { padding: 14px; }
+    .finding { grid-template-columns: 54px minmax(0, 1fr); }
+    .storage-head { flex-wrap: wrap; }
+    .storage-val { margin-left: auto; }
+    .toolbar .result-count { flex: 1 1 100%; margin-left: 0; text-align: right; padding-bottom: 0; }
+    .vps-kpis { gap: 10px; }
+    .vps-kpi { padding: 14px; }
+    .vps-kpi .kpi-value { font-size: 22px; }
+    .drawer-head { padding-top: calc(16px + env(safe-area-inset-top)); }
+    .drawer-body { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+    .toast { bottom: calc(16px + env(safe-area-inset-bottom)); }
+  }
+
+  @media (max-width: 480px) {
+    .topbar { padding-top: 12px; padding-bottom: 12px; }
+    .topbar h1 { font-size: 20px; }
+    .content {
+      padding-top: 14px;
+      padding-left: calc(12px + env(safe-area-inset-left));
+      padding-right: calc(12px + env(safe-area-inset-right));
+    }
+    .nav-btn { font-size: 12.5px; padding: 0 10px; }
+    .kpi { padding: 14px; }
+    .kpi-value { font-size: 24px; }
+    .finding { grid-template-columns: 50px minmax(0, 1fr); }
+    dialog.drawer { width: 100vw; max-width: 100vw; border-radius: 0; }
+    .topbar-actions .live { display: none; }
+    .toolbar-spacer { display: none; }
+  }
+
+  @media (max-width: 360px) {
+    .kpi-grid, .state-cards { grid-template-columns: 1fr; }
+    .table td { grid-template-columns: 78px minmax(0, 1fr); }
+    .finding { grid-template-columns: 1fr; }
+    .finding .sev { justify-self: start; margin-bottom: 4px; }
+    .nav-btn { font-size: 12px; padding: 0 9px; }
+  }
+
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/>
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>
+    </symbol>
+    <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3 20 7v10l-8 4-8-4V7l8-4Z"/><path d="M4 7l8 4 8-4"/><path d="M12 11v10"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3 20 6v6c0 4.2-3.2 7.6-8 9-4.8-1.4-8-4.8-8-9V6l8-3Z"/><path d="m8.8 12 2.2 2.2 4.3-4.4"/>
+    </symbol>
+    <symbol id="i-drive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3.5" y="4.5" width="17" height="7" rx="2"/><rect x="3.5" y="12.5" width="17" height="7" rx="2"/>
+      <path d="M7 8h.01M7 16h.01"/><path d="M12 8h5M12 16h5"/>
+    </symbol>
+    <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8.5 6.5h12M8.5 12h12M8.5 17.5h12"/><path d="M3.8 6.5h.01M3.8 12h.01M3.8 17.5h.01"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 11a8 8 0 0 0-13.7-5.3L4 8"/><path d="M4 4v4h4"/>
+      <path d="M4 13a8 8 0 0 0 13.7 5.3L20 16"/><path d="M20 20v-4h-4"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m6 6 12 12M18 6 6 18"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 4 21 19H3L12 4Z"/><path d="M12 9.5v4.2"/><path d="M12 16.6h.01"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m4.5 12.5 5 5 10-11"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/>
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4.5" y="10.5" width="15" height="10" rx="2.4"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 15v2"/>
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m9 5 7 7-7 7"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M18.5 5.5l-1.4 1.4M6.9 17.1l-1.4 1.4"/>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.4 8.4 0 1 0 10.2 10.2Z"/>
+    </symbol>
+    <symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3.5" y="4" width="17" height="6.5" rx="1.8"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="1.8"/>
+      <path d="M7 7.2h.01M7 16.8h.01"/><path d="M11 7.2h6M11 16.8h6"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="app">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="4.5" width="8" height="8" rx="2" fill="#ffffff" fill-opacity="0.95"/>
+          <rect x="13" y="4.5" width="8" height="8" rx="2" fill="#ffffff" fill-opacity="0.55"/>
+          <rect x="3" y="14.5" width="8" height="5" rx="2" fill="#ffffff" fill-opacity="0.55"/>
+          <rect x="13" y="14.5" width="8" height="5" rx="2" fill="#ffffff" fill-opacity="0.95"/>
+        </svg>
+      </span>
+      <div>
+        <div class="brand-name">unidash</div>
+        <div class="brand-meta"><span class="tag-sketch">sketch v0.1</span></div>
+      </div>
+    </div>
+
+    <nav class="nav" aria-label="Dashboard views">
+      <p class="nav-label">Views</p>
+      <button type="button" class="nav-btn" data-view="overview" aria-current="page">
+        <svg class="od-icon" style="--od-icon-size:17px" aria-hidden="true"><use href="#i-grid"/></svg>
+        Overview
+      </button>
+      <button type="button" class="nav-btn" data-view="guests">
+        <svg class="od-icon" style="--od-icon-size:17px" aria-hidden="true"><use href="#i-box"/></svg>
+        Guests
+        <span class="nav-count">19</span>
+      </button>
+      <button type="button" class="nav-btn" data-view="backup">
+        <svg class="od-icon" style="--od-icon-size:17px" aria-hidden="true"><use href="#i-shield"/></svg>
+        Backup coverage
+      </button>
+      <button type="button" class="nav-btn" data-view="hosts">
+        <svg class="od-icon" style="--od-icon-size:17px" aria-hidden="true"><use href="#i-drive"/></svg>
+        Hosts
+      </button>
+      <button type="button" class="nav-btn" data-view="vps">
+        <svg class="od-icon" style="--od-icon-size:17px" aria-hidden="true"><use href="#i-server"/></svg>
+        VPS rp
+      </button>
+      <button type="button" class="nav-btn" data-view="tasks">
+        <svg class="od-icon" style="--od-icon-size:17px" aria-hidden="true"><use href="#i-list"/></svg>
+        Tasks &amp; audit
+      </button>
+    </nav>
+
+    <div class="side-card">
+      <p class="eyebrow">Read-only</p>
+      <p class="side-card-title">No write actions</p>
+      <p class="side-card-text">Snapshot at 10:41, schema v2. SSE polling will be wired when the backend is running.</p>
+      <div class="side-card-foot od-row">
+        <span class="dot dot-ok" aria-hidden="true"></span>
+        <span class="mono tiny muted">127.0.0.1:8787</span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h1 id="viewTitle">Overview</h1>
+        <p class="topbar-sub" id="viewSubtitle">Your infrastructure at a glance.</p>
+      </div>
+      <div class="topbar-actions">
+        <span class="live"><span class="dot dot-ok" aria-hidden="true"></span><span id="snapshotLabel">snapshot · 12 Dec, 10:41</span></span>
+        <button type="button" class="icon-btn theme-toggle" id="themeToggle" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+          <svg class="od-icon icon-sun" style="--od-icon-size:17px" aria-hidden="true"><use href="#i-sun"/></svg>
+          <svg class="od-icon icon-moon" style="--od-icon-size:17px" aria-hidden="true"><use href="#i-moon"/></svg>
+        </button>
+        <button type="button" class="btn btn-secondary" id="refreshBtn">
+          <svg class="od-icon" style="--od-icon-size:16px" aria-hidden="true"><use href="#i-refresh"/></svg>
+          Refresh
+        </button>
+      </div>
+    </header>
+
+    <main class="content" id="content">
+
+      <!-- OVERVIEW -->
+      <section class="view" id="view-overview" data-view-panel="overview" aria-labelledby="viewTitle">
+        <div class="overview-top">
+          <div class="kpi-grid" id="kpiGrid"></div>
+
+          <div class="health-grid" aria-label="Provider health">
+            <article class="health-card">
+              <div class="health-head"><span class="dot dot-ok" aria-hidden="true"></span><span class="health-name">pve</span><span class="health-state">ok</span></div>
+              <p class="health-meta">9.2.26 · 48 ms</p>
+              <p class="health-detail">1 node online · 19 guests · 6 storage</p>
+            </article>
+            <article class="health-card">
+              <div class="health-head"><span class="dot dot-ok" aria-hidden="true"></span><span class="health-name">pbs</span><span class="health-state">ok</span></div>
+              <p class="health-meta">4.2.15 · 61 ms</p>
+              <p class="health-detail">datastore local: 46% used · 7 snapshots</p>
+            </article>
+            <article class="health-card">
+              <div class="health-head"><span class="dot dot-ok" aria-hidden="true"></span><span class="health-name">vps rp</span><span class="health-state">ok</span></div>
+              <p class="health-meta">debian 13 · 210 ms</p>
+              <p class="health-detail">14 Docker containers · 0 failed units</p>
+            </article>
+          </div>
+        </div>
+
+        <div class="overview-split" style="margin-top:16px">
+          <div class="overview-main">
+            <article class="panel" aria-labelledby="covTitle">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title" id="covTitle">Backup coverage</h2>
+                  <p class="panel-sub">Precedence: missing → stale → single → redundant.</p>
+                </div>
+                <span class="pill-kind">schema v2</span>
+              </div>
+              <div class="cov-bar" id="coverageBar" role="img" aria-label="Backup coverage split across 19 guests"></div>
+              <div class="cov-legend" id="coverageLegend"></div>
+              <div class="panel-foot">
+                <span>7-day freshness · minimum 2 domains</span>
+                <button type="button" class="btn btn-ghost btn-sm" data-go="backup">Coverage detail</button>
+              </div>
+            </article>
+
+            <article class="panel" aria-labelledby="findTitle">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title" id="findTitle">Findings</h2>
+                  <p class="panel-sub">Stable rules, ordered by severity.</p>
+                </div>
+                <span class="pill-kind" id="findingCount">4</span>
+              </div>
+              <div class="finding-list" id="findingList"></div>
+            </article>
+          </div>
+
+          <div class="overview-side">
+            <article class="panel" aria-labelledby="storTitle">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title" id="storTitle">Storage</h2>
+                  <p class="panel-sub">PVE and the PBS datastore.</p>
+                </div>
+              </div>
+              <div class="storage-list" id="storageList"></div>
+              <div class="panel-foot">
+                <span>Nothing above the 85% threshold</span>
+              </div>
+            </article>
+
+            <article class="panel" aria-labelledby="taskTitle">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title" id="taskTitle">Recent tasks</h2>
+                  <p class="panel-sub">Latest normalized outcomes.</p>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" data-go="tasks">All</button>
+              </div>
+              <div id="recentTasks"></div>
+              <div class="panel-foot">
+                <span>0 failures in the last 24 hours</span>
+                <span class="mono">pve + pbs</span>
+              </div>
+            </article>
+
+            <article class="draft">
+              <p class="draft-label"><svg class="od-icon" style="--od-icon-size:13px" aria-hidden="true"><use href="#i-clock"/></svg> To define</p>
+              <p class="draft-title">Guest state history</p>
+              <p class="draft-text">Do you need a time series beyond the present? It is open question 4 in the PLAN: it needs a samples table and a dedicated phase.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- GUESTS -->
+      <section class="view" id="view-guests" data-view-panel="guests" aria-labelledby="viewTitle" hidden>
+        <div class="toolbar">
+          <div class="field search-field">
+            <label class="field-label" for="guestSearch">Search guests</label>
+            <input class="input" id="guestSearch" type="search" autocomplete="off" placeholder="Name, VMID, role or Tailscale" />
+          </div>
+          <div class="field select-field">
+            <label class="field-label" for="filterKind">Type</label>
+            <select class="select" id="filterKind">
+              <option value="all">All</option>
+              <option value="CT">CT</option>
+              <option value="VM">VM</option>
+            </select>
+          </div>
+          <div class="field select-field">
+            <label class="field-label" for="filterStatus">State</label>
+            <select class="select" id="filterStatus">
+              <option value="all">All</option>
+              <option value="running">Running</option>
+              <option value="stopped">Stopped</option>
+            </select>
+          </div>
+          <span class="result-count" id="guestCount" aria-live="polite">19 guests</span>
+        </div>
+
+        <div class="chip-row" id="guestCoverageChips" aria-label="Filter by backup coverage" style="margin-bottom:16px"></div>
+
+        <article class="panel">
+          <div class="table-wrap">
+            <table class="table">
+              <caption class="sr-only">Guests normalized from Proxmox VE, with state and backup coverage</caption>
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Guest</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Coverage</th>
+                  <th scope="col">Last copy</th>
+                  <th scope="col"><span class="sr-only">Card</span></th>
+                </tr>
+              </thead>
+              <tbody id="guestBody"></tbody>
+            </table>
+          </div>
+        </article>
+        <p class="hint" style="margin-top:12px">Sketch: these are the columns that matter; ordering and grouping still need confirmation. The side card is the prototype of the phase 5 guest view.</p>
+      </section>
+
+      <!-- BACKUP -->
+      <section class="view" id="view-backup" data-view-panel="backup" aria-labelledby="viewTitle" hidden>
+        <div class="state-cards" id="backupStateCards"></div>
+
+        <div class="definition-line">
+          <span><strong class="mono">maxAgeDays</strong> 7</span>
+          <span><strong class="mono">minFailureDomains</strong> 2</span>
+          <span>Two stores on the same disk count as one domain.</span>
+          <span>Unlinked PBS copies produce <strong class="mono">coverage.unlinked</strong>.</span>
+        </div>
+
+        <div class="toolbar">
+          <div class="chip-row" id="backupChips" aria-label="Filter by coverage state"></div>
+          <span class="result-count" id="backupCount" aria-live="polite">19 guests</span>
+          <span class="toolbar-spacer"></span>
+          <span class="hint">Distinct domains with a copy within the threshold.</span>
+        </div>
+
+        <article class="panel">
+          <div class="table-wrap">
+            <table class="table">
+              <caption class="sr-only">Backup coverage matrix per guest and failure domain</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Guest</th>
+                  <th scope="col" class="right">PBS</th>
+                  <th scope="col" class="right">Local</th>
+                  <th scope="col">Last copy</th>
+                  <th scope="col" class="right">Domains</th>
+                  <th scope="col">State</th>
+                  <th scope="col"><span class="sr-only">Card</span></th>
+                </tr>
+              </thead>
+              <tbody id="backupBody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <div class="draft" style="margin-top:16px">
+          <p class="draft-label"><svg class="od-icon" style="--od-icon-size:13px" aria-hidden="true"><use href="#i-clock"/></svg> To define</p>
+          <p class="draft-title">PBS retention</p>
+          <p class="draft-text">Show it as computed “days covered” or only as declared configuration? This is open question 2 in the PLAN: the sketch does not decide, it reserves the space under the matrix.</p>
+        </div>
+      </section>
+
+      <!-- HOSTS -->
+      <section class="view" id="view-hosts" data-view-panel="hosts" aria-labelledby="viewTitle" hidden>
+        <div class="host-grid" style="margin-bottom:16px">
+          <article class="panel host-card">
+            <div class="host-head">
+              <div class="od-fill">
+                <p class="eyebrow">Hypervisor</p>
+                <h2 class="host-name">pve</h2>
+                <p class="host-version">PVE 9.2.26 · kernel 7.0.14-6-pve</p>
+              </div>
+              <span class="state"><span class="dot dot-ok" aria-hidden="true"></span>ok</span>
+            </div>
+            <div class="specs">
+              <div class="spec"><span class="spec-label">CPU</span><span class="spec-value">12 cores</span></div>
+              <div class="spec"><span class="spec-label">RAM</span><span class="spec-value">31 GB</span></div>
+              <div class="spec"><span class="spec-label">Uptime</span><span class="spec-value">42 days</span></div>
+              <div class="spec"><span class="spec-label">Storage</span><span class="spec-value">5 + linked PBS</span></div>
+            </div>
+            <div class="host-foot"><span class="dot dot-ok" aria-hidden="true"></span>1 node online · 48 ms response</div>
+          </article>
+
+          <article class="panel host-card">
+            <div class="host-head">
+              <div class="od-fill">
+                <p class="eyebrow">Backup server</p>
+                <h2 class="host-name">pbs</h2>
+                <p class="host-version">PBS 4.2.15 · API 4.2.8</p>
+              </div>
+              <span class="state"><span class="dot dot-ok" aria-hidden="true"></span>ok</span>
+            </div>
+            <div class="specs">
+              <div class="spec"><span class="spec-label">Datastore</span><span class="spec-value">local · 437 GB</span></div>
+              <div class="spec"><span class="spec-label">Usage</span><span class="spec-value">200 GB · 46%</span></div>
+              <div class="spec"><span class="spec-label">Snapshots</span><span class="spec-value">7 per guest</span></div>
+              <div class="spec"><span class="spec-label">Disk</span><span class="spec-value">single 500 GB HGST</span></div>
+            </div>
+            <div class="host-foot"><span class="dot dot-warn" aria-hidden="true"></span>No RAID: single point of failure</div>
+          </article>
+
+          <article class="panel host-card">
+            <div class="host-head">
+              <div class="od-fill">
+                <p class="eyebrow">Public ingress</p>
+                <h2 class="host-name">vps rp</h2>
+                <p class="host-version">Debian 13 · NPM + Uptime Kuma</p>
+              </div>
+              <span class="state"><span class="dot dot-ok" aria-hidden="true"></span>ok</span>
+            </div>
+            <div class="specs">
+              <div class="spec"><span class="spec-label">Containers</span><span class="spec-value">14 Docker</span></div>
+              <div class="spec"><span class="spec-label">Failed units</span><span class="spec-value">0</span></div>
+              <div class="spec"><span class="spec-label">Domains</span><span class="spec-value">10 proxy hosts</span></div>
+              <div class="spec"><span class="spec-label">Ingress</span><span class="spec-value">80/81/443 NPM</span></div>
+            </div>
+            <div class="host-foot"><span class="dot dot-ok" aria-hidden="true"></span>read-only agent · 210 ms response</div>
+          </article>
+        </div>
+
+        <div class="hosts-bottom">
+          <article class="panel" aria-labelledby="pveStorTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="pveStorTitle">PVE storage</h2>
+                <p class="panel-sub">Declared capacity and current usage.</p>
+              </div>
+              <span class="pill-kind">5 volumes</span>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <caption class="sr-only">Proxmox VE storage with size and usage</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Storage</th>
+                    <th scope="col">Type</th>
+                    <th scope="col" class="right">Size</th>
+                    <th scope="col" class="right">Used</th>
+                    <th scope="col">Fill</th>
+                  </tr>
+                </thead>
+                <tbody id="hostStorageBody"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <div class="od-stack" style="--od-gap:16px">
+            <article class="panel" aria-labelledby="pbsStoreTitle">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title" id="pbsStoreTitle">PBS datastore</h2>
+                  <p class="panel-sub">Snapshots and indexed copies.</p>
+                </div>
+              </div>
+              <div id="pbsStore"></div>
+            </article>
+
+            <article class="draft">
+              <p class="draft-label"><svg class="od-icon" style="--od-icon-size:13px" aria-hidden="true"><use href="#i-clock"/></svg> Phase 3</p>
+              <p class="draft-title">VPS containers</p>
+              <p class="draft-text">The read-only agent contract will supply container name, state, RAM and disk. The dedicated VPS page already sketches the layout and the gated actions.</p>
+              <button type="button" class="btn btn-secondary btn-sm" data-go="vps" style="margin-top:12px">Open the VPS page</button>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- VPS -->
+      <section class="view" id="view-vps" data-view-panel="vps" aria-labelledby="viewTitle" hidden>
+        <div class="vps-top">
+          <article class="panel vps-identity">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">Public ingress · ssh-host</p>
+                <h2 class="host-name">vps rp</h2>
+                <p class="host-version">Debian 13 · NPM + Uptime Kuma</p>
+              </div>
+              <span class="state"><span class="dot dot-ok" aria-hidden="true"></span>ok</span>
+            </div>
+            <dl class="kv vps-facts">
+              <dt>Public IP</dt><dd class="mono">87.106.200.159</dd>
+              <dt>Tailscale</dt><dd class="mono">100.109.64.73</dd>
+              <dt>Uptime</dt><dd>128 days</dd>
+              <dt>Agent</dt><dd>dash-ro · forced command</dd>
+            </dl>
+            <div class="host-foot"><span class="dot dot-ok" aria-hidden="true"></span>210 ms response · last probe 10:40</div>
+          </article>
+
+          <div class="vps-kpis">
+            <div class="vps-kpi">
+              <p class="kpi-label">Containers</p>
+              <p class="kpi-value num">14</p>
+              <p class="kpi-note">Docker · 0 failed units</p>
+            </div>
+            <div class="vps-kpi">
+              <p class="kpi-label">Proxy hosts</p>
+              <p class="kpi-value num">10</p>
+              <p class="kpi-note">8 live · 2 dead</p>
+            </div>
+            <div class="vps-kpi">
+              <p class="kpi-label">Open ports</p>
+              <p class="kpi-value num">4</p>
+              <p class="kpi-note">80/81/443 · 3001</p>
+            </div>
+            <div class="vps-kpi">
+              <p class="kpi-label">Agent latency</p>
+              <p class="kpi-value num">210<small> ms</small></p>
+              <p class="kpi-note">read-only SSH</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="hosts-bottom">
+          <article class="panel" aria-labelledby="vpsContainersTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="vpsContainersTitle">Containers</h2>
+                <p class="panel-sub">NPM and Uptime Kuma are documented; the other rows are sample layout.</p>
+              </div>
+              <span class="pill-kind">14 total</span>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <caption class="sr-only">Docker containers on the VPS with state, ports and resources</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Container</th>
+                    <th scope="col">State</th>
+                    <th scope="col">Ports</th>
+                    <th scope="col" class="right">CPU</th>
+                    <th scope="col" class="right">RAM</th>
+                    <th scope="col">Uptime</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td data-label="Container"><span class="cell-title">nginx-proxy-manager</span><span class="cell-sub">reverse proxy · TLS</span></td>
+                    <td data-label="State"><span class="state"><span class="dot dot-ok" aria-hidden="true"></span>running</span></td>
+                    <td data-label="Ports"><span class="mono" style="font-size:11px">80 · 81 · 443</span></td>
+                    <td class="right" data-label="CPU"><span class="mono" style="font-size:11px">1%</span></td>
+                    <td class="right" data-label="RAM"><span class="mono" style="font-size:11px">210 MB</span></td>
+                    <td class="nowrap" data-label="Uptime"><span class="mono" style="font-size:11px">128 d</span></td>
+                    <td data-label="Actions"><span class="lock-note"><svg class="od-icon" style="--od-icon-size:12px" aria-hidden="true"><use href="#i-lock"/></svg>phase 2</span></td>
+                  </tr>
+                  <tr>
+                    <td data-label="Container"><span class="cell-title">uptime-kuma</span><span class="cell-sub">uptime monitoring</span></td>
+                    <td data-label="State"><span class="state"><span class="dot dot-ok" aria-hidden="true"></span>running</span></td>
+                    <td data-label="Ports"><span class="mono" style="font-size:11px">3001</span></td>
+                    <td class="right" data-label="CPU"><span class="mono" style="font-size:11px">1%</span></td>
+                    <td class="right" data-label="RAM"><span class="mono" style="font-size:11px">180 MB</span></td>
+                    <td class="nowrap" data-label="Uptime"><span class="mono" style="font-size:11px">128 d</span></td>
+                    <td data-label="Actions"><span class="lock-note"><svg class="od-icon" style="--od-icon-size:12px" aria-hidden="true"><use href="#i-lock"/></svg>phase 2</span></td>
+                  </tr>
+                  <tr>
+                    <td data-label="Container"><span class="cell-title">watchtower</span><span class="cell-sub">image updates · sample</span></td>
+                    <td data-label="State"><span class="state"><span class="dot dot-ok" aria-hidden="true"></span>running</span></td>
+                    <td data-label="Ports"><span class="mono" style="font-size:11px">—</span></td>
+                    <td class="right" data-label="CPU"><span class="mono" style="font-size:11px">0%</span></td>
+                    <td class="right" data-label="RAM"><span class="mono" style="font-size:11px">40 MB</span></td>
+                    <td class="nowrap" data-label="Uptime"><span class="mono" style="font-size:11px">12 d</span></td>
+                    <td data-label="Actions"><span class="lock-note"><svg class="od-icon" style="--od-icon-size:12px" aria-hidden="true"><use href="#i-lock"/></svg>phase 2</span></td>
+                  </tr>
+                  <tr>
+                    <td data-label="Container"><span class="cell-title">diun</span><span class="cell-sub">update notifier · sample</span></td>
+                    <td data-label="State"><span class="state"><span class="dot dot-ok" aria-hidden="true"></span>running</span></td>
+                    <td data-label="Ports"><span class="mono" style="font-size:11px">—</span></td>
+                    <td class="right" data-label="CPU"><span class="mono" style="font-size:11px">0%</span></td>
+                    <td class="right" data-label="RAM"><span class="mono" style="font-size:11px">55 MB</span></td>
+                    <td class="nowrap" data-label="Uptime"><span class="mono" style="font-size:11px">12 d</span></td>
+                    <td data-label="Actions"><span class="lock-note"><svg class="od-icon" style="--od-icon-size:12px" aria-hidden="true"><use href="#i-lock"/></svg>phase 2</span></td>
+                  </tr>
+                  <tr>
+                    <td data-label="Container"><span class="cell-title">node-exporter</span><span class="cell-sub">host metrics · sample</span></td>
+                    <td data-label="State"><span class="state"><span class="dot dot-ok" aria-hidden="true"></span>running</span></td>
+                    <td data-label="Ports"><span class="mono" style="font-size:11px">9100</span></td>
+                    <td class="right" data-label="CPU"><span class="mono" style="font-size:11px">0%</span></td>
+                    <td class="right" data-label="RAM"><span class="mono" style="font-size:11px">35 MB</span></td>
+                    <td class="nowrap" data-label="Uptime"><span class="mono" style="font-size:11px">128 d</span></td>
+                    <td data-label="Actions"><span class="lock-note"><svg class="od-icon" style="--od-icon-size:12px" aria-hidden="true"><use href="#i-lock"/></svg>phase 2</span></td>
+                  </tr>
+                  <tr>
+                    <td data-label="Container"><span class="cell-title">socket-proxy</span><span class="cell-sub">docker API · sample</span></td>
+                    <td data-label="State"><span class="state"><span class="dot dot-ok" aria-hidden="true"></span>running</span></td>
+                    <td data-label="Ports"><span class="mono" style="font-size:11px">2375 internal</span></td>
+                    <td class="right" data-label="CPU"><span class="mono" style="font-size:11px">0%</span></td>
+                    <td class="right" data-label="RAM"><span class="mono" style="font-size:11px">25 MB</span></td>
+                    <td class="nowrap" data-label="Uptime"><span class="mono" style="font-size:11px">128 d</span></td>
+                    <td data-label="Actions"><span class="lock-note"><svg class="od-icon" style="--od-icon-size:12px" aria-hidden="true"><use href="#i-lock"/></svg>phase 2</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="panel-foot">
+              <span>6 of 14 shown</span>
+              <span>agent contract supplies the rest</span>
+            </div>
+          </article>
+
+          <article class="panel" aria-labelledby="vpsManageTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="vpsManageTitle">Managing</h2>
+                <p class="panel-sub">Capability-gated actions.</p>
+              </div>
+              <span class="pill-kind">phase 1</span>
+            </div>
+            <ul class="cap-list">
+              <li class="cap-row"><span class="cap-name">Read inventory and container stats</span><span class="res res-ok">available</span></li>
+              <li class="cap-row"><span class="cap-name">Inspect NPM proxy hosts</span><span class="res res-auth">phase 2</span></li>
+              <li class="cap-row"><span class="cap-name">Restart a container</span><span class="res res-auth">phase 2</span></li>
+              <li class="cap-row"><span class="cap-name">Reboot the host</span><span class="res res-auth">phase 2</span></li>
+            </ul>
+            <p class="hint" style="margin-top:12px">Write actions need per-instance capability discovery and an ephemeral token. Phase 1 stays read-only, so nothing here can change the host.</p>
+            <div class="panel-foot">
+              <button type="button" class="btn btn-secondary btn-sm" id="probeBtn">Run probe</button>
+              <span>simulated in this sketch</span>
+            </div>
+          </article>
+        </div>
+
+        <article class="panel" style="margin-top:16px" aria-labelledby="vpsDomainsTitle">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title" id="vpsDomainsTitle">Public endpoints</h2>
+              <p class="panel-sub">Proxy hosts on the VPS. Static reference until the NPM API lands in phase 2.</p>
+            </div>
+            <span class="pill-kind">10 hosts</span>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <caption class="sr-only">Public domains routed through the VPS with ingress, target and last result</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Domain</th>
+                  <th scope="col">Ingress</th>
+                  <th scope="col">Target</th>
+                  <th scope="col">Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Domain"><span class="cell-title" style="font-size:12.5px">www.mariopizzano.eu</span></td>
+                  <td data-label="Ingress"><span class="cell-sub">Cloudflare Tunnel · CT 105</span></td>
+                  <td data-label="Target"><span class="mono" style="font-size:11px">nginx :80</span></td>
+                  <td data-label="Result"><span class="res res-ok">200</span></td>
+                </tr>
+                <tr>
+                  <td data-label="Domain"><span class="cell-title" style="font-size:12.5px">cr.mariopizzano.eu</span></td>
+                  <td data-label="Ingress"><span class="cell-sub">DNS direct · NPM :443</span></td>
+                  <td data-label="Target"><span class="mono" style="font-size:11px">100.105.12.84:5212</span></td>
+                  <td data-label="Result"><span class="res res-ok">200</span></td>
+                </tr>
+                <tr>
+                  <td data-label="Domain"><span class="cell-title" style="font-size:12.5px">vw.mariopizzano.eu</span></td>
+                  <td data-label="Ingress"><span class="cell-sub">Cloudflare · NPM</span></td>
+                  <td data-label="Target"><span class="mono" style="font-size:11px">100.114.17.114:8000</span></td>
+                  <td data-label="Result"><span class="res res-ok">200</span></td>
+                </tr>
+                <tr>
+                  <td data-label="Domain"><span class="cell-title" style="font-size:12.5px">baobao.mariopizzano.eu</span></td>
+                  <td data-label="Ingress"><span class="cell-sub">Cloudflare · NPM</span></td>
+                  <td data-label="Target"><span class="mono" style="font-size:11px">100.70.23.10:80</span></td>
+                  <td data-label="Result"><span class="res res-ok">200</span></td>
+                </tr>
+                <tr>
+                  <td data-label="Domain"><span class="cell-title" style="font-size:12.5px">spotify.mariopizzano.eu</span></td>
+                  <td data-label="Ingress"><span class="cell-sub">Cloudflare · NPM</span></td>
+                  <td data-label="Target"><span class="mono" style="font-size:11px">100.126.100.31:3000</span></td>
+                  <td data-label="Result"><span class="res res-ok">200</span></td>
+                </tr>
+                <tr>
+                  <td data-label="Domain"><span class="cell-title" style="font-size:12.5px">citofono.mariopizzano.eu</span></td>
+                  <td data-label="Ingress"><span class="cell-sub">Cloudflare · NPM</span></td>
+                  <td data-label="Target"><span class="mono" style="font-size:11px">nginx CT 105 :81</span></td>
+                  <td data-label="Result"><span class="res res-ok">200</span></td>
+                </tr>
+                <tr>
+                  <td data-label="Domain"><span class="cell-title" style="font-size:12.5px">lunetta.mariopizzano.eu</span></td>
+                  <td data-label="Ingress"><span class="cell-sub">Cloudflare · NPM</span></td>
+                  <td data-label="Target"><span class="mono" style="font-size:11px">nginx CT 105 :82 · basic auth</span></td>
+                  <td data-label="Result"><span class="res res-auth">401</span></td>
+                </tr>
+                <tr>
+                  <td data-label="Domain"><span class="cell-title" style="font-size:12.5px">status.mariopizzano.eu</span></td>
+                  <td data-label="Ingress"><span class="cell-sub">Cloudflare · NPM</span></td>
+                  <td data-label="Target"><span class="mono" style="font-size:11px">Uptime Kuma :3001</span></td>
+                  <td data-label="Result"><span class="res res-redirect">302</span></td>
+                </tr>
+                <tr>
+                  <td data-label="Domain"><span class="cell-title" style="font-size:12.5px">convert.mariopizzano.eu</span></td>
+                  <td data-label="Ingress"><span class="cell-sub">Cloudflare · NPM</span></td>
+                  <td data-label="Target"><span class="mono" style="font-size:11px">CT 102 stopped</span></td>
+                  <td data-label="Result"><span class="res res-dead">dead</span></td>
+                </tr>
+                <tr>
+                  <td data-label="Domain"><span class="cell-title" style="font-size:12.5px">mcstatus.mariopizzano.eu</span></td>
+                  <td data-label="Ingress"><span class="cell-sub">Cloudflare · NPM</span></td>
+                  <td data-label="Target"><span class="mono" style="font-size:11px">CT 110 stopped</span></td>
+                  <td data-label="Result"><span class="res res-dead">dead</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="panel-foot">
+            <span>8 live · 2 dead</span>
+            <span>phase 2: read from the NPM API</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- TASKS & AUDIT -->
+      <section class="view" id="view-tasks" data-view-panel="tasks" aria-labelledby="viewTitle" hidden>
+        <div class="toolbar">
+          <div class="chip-row" id="taskChips" aria-label="Filter tasks"></div>
+          <span class="result-count" id="taskCount" aria-live="polite">8 tasks</span>
+        </div>
+
+        <article class="panel" aria-labelledby="taskListTitle">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title" id="taskListTitle">Normalized tasks</h2>
+              <p class="panel-sub">PVE and PBS merged, newest start first.</p>
+            </div>
+            <span class="pill-kind">max 50</span>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <caption class="sr-only">Recent PVE and PBS tasks with outcome</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Type</th>
+                  <th scope="col">Target</th>
+                  <th scope="col">Provider</th>
+                  <th scope="col">Started</th>
+                  <th scope="col" class="right">Duration</th>
+                  <th scope="col">Outcome</th>
+                </tr>
+              </thead>
+              <tbody id="taskBody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel" aria-labelledby="auditTitle" style="margin-top:16px">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title" id="auditTitle">Audit append-only</h2>
+              <p class="panel-sub">System events; in phase 2 actions will flow through here too.</p>
+            </div>
+            <span class="mono tiny muted">JSONL</span>
+          </div>
+          <div class="audit-list" id="auditList"></div>
+        </article>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<dialog class="drawer" id="drawer" aria-labelledby="drawerTitle">
+  <div class="drawer-shell">
+    <header class="drawer-head">
+      <div class="drawer-head-copy od-fill">
+        <p class="drawer-id" id="drawerId">pve:ct/101</p>
+        <h2 class="drawer-title" id="drawerTitle">Guest</h2>
+      </div>
+      <button type="button" class="icon-btn" id="drawerClose" aria-label="Close the card">
+        <svg class="od-icon" style="--od-icon-size:18px" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </header>
+    <div class="drawer-body" id="drawerBody"></div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span class="dot" aria-hidden="true"></span>
+  <span id="toastText"></span>
+</div>
+
+<noscript>
+  <p style="padding:24px;font-family:sans-serif">This sketch uses JavaScript for filters and guest cards. The data still lives in this file.</p>
+</noscript>
+
+<script>
+(function () {
+  'use strict';
+
+  var SNAPSHOT_AT = new Date('2026-12-12T10:41:00+01:00');
+
+  var COVERAGE = {
+    redundant: { label: 'Redundant', cls: 'cov-redundant', dot: 'dot-ok', bg: 'bg-redundant',
+      hint: 'Fresh copies in at least 2 failure domains' },
+    single: { label: 'Single', cls: 'cov-single', dot: 'dot-warn', bg: 'bg-single',
+      hint: 'Fresh copies in a single failure domain' },
+    stale: { label: 'Stale', cls: 'cov-stale', dot: 'dot-warn', bg: 'bg-stale',
+      hint: 'Copies exist, none within 7 days' },
+    missing: { label: 'No copy', cls: 'cov-missing', dot: 'dot-danger', bg: 'bg-missing',
+      hint: 'No copy in any linked source' }
+  };
+  var COVERAGE_ORDER = ['redundant', 'single', 'stale', 'missing'];
+
+  var guests = [
+    { id: 101, name: 'metube', kind: 'CT', status: 'running', coverage: 'single', pbs: 7, local: 0, last: '2026-12-12T01:18:00+01:00', domains: 1, role: 'YouTube downloader + WebDAV download', ts: '100.78.58.90', ports: ['8081 MeTube', '8080 rclone WebDAV', '22 SSH'], notes: 'rclone serve webdav with plaintext credentials: move them to a secret store.', node: 'pve', cpu: 4, mem: [1.1, 2.0], disk: [8.6, 20.5], uptimeDays: 20 },
+    { id: 102, name: 'convertx', kind: 'CT', status: 'stopped', coverage: 'stale', pbs: 1, local: 0, last: '2026-11-08T11:30:00+01:00', domains: 1, role: 'ConvertX — self-hosted file conversion (stopped)', ts: '100.71.97.20', ports: [], notes: 'convert.mariopizzano.eu points here but the CT is stopped: dead endpoint.', node: 'pve', cpu: 0, mem: [0, 2.0], disk: [6.1, 20.5], uptimeDays: null },
+    { id: 105, name: 'nginx-ui', kind: 'CT', status: 'running', coverage: 'redundant', pbs: 7, local: 4, last: '2026-12-12T01:09:00+01:00', domains: 2, role: 'Local reverse proxy, static sites, Cloudflare Tunnel', ts: '100.82.137.88', ports: ['80 portfolio', '81 Citofono', '82 Lunetta', '9000 nginx-ui', '22 SSH'], notes: 'cloudflared → www.mariopizzano.eu:80. The only ingress that does not go through the VPS.', node: 'pve', cpu: 2, mem: [0.3, 1.0], disk: [2.2, 8.0], uptimeDays: 38 },
+    { id: 106, name: 'vaultwarden', kind: 'CT', status: 'running', coverage: 'redundant', pbs: 7, local: 4, last: '2026-12-12T01:12:00+01:00', domains: 2, role: 'Vaultwarden — password manager', ts: '100.114.17.114', ports: ['8000 TLS', '22 SSH'], notes: 'Public at vw.mariopizzano.eu via NPM. Admin token in /opt/vaultwarden/.env.', node: 'pve', cpu: 1, mem: [0.2, 0.5], disk: [1.4, 4.0], uptimeDays: 38 },
+    { id: 107, name: 'postgresql', kind: 'CT', status: 'running', coverage: 'redundant', pbs: 7, local: 4, last: '2026-12-12T01:15:00+01:00', domains: 2, role: 'Shared PostgreSQL 18 (baobao_db, leantify, tracking)', ts: '100.116.184.114', ports: ['5432 PostgreSQL', '80 Apache default', '22 SSH'], notes: "listen_addresses='*' and pg_hba 0.0.0.0/0 md5: restrict to LAN/Tailscale.", node: 'pve', cpu: 3, mem: [0.9, 2.0], disk: [4.8, 12.0], uptimeDays: 38 },
+    { id: 108, name: 'garage', kind: 'CT', status: 'running', coverage: 'single', pbs: 7, local: 0, last: '2026-12-12T02:16:00+01:00', domains: 1, role: 'Garage — S3 object storage (media, immich, dbucket)', ts: '100.67.190.18', ports: ['3900 S3', '3901 RPC', '3902 web', '3903 admin', '3904 K2V', '3919 webui', '22 SSH'], notes: 'Single point of failure: CT + raw 500 GB hdd. Verify the volume restore.', node: 'pve', cpu: 6, mem: [2.4, 4.0], disk: [349, 500], uptimeDays: 38 },
+    { id: 109, name: 'speedtest-tracker', kind: 'CT', status: 'running', coverage: 'missing', pbs: 0, local: 0, last: null, domains: 0, role: 'Speedtest Tracker', ts: null, ports: ['80 web'], notes: 'No backup job.', node: 'pve', cpu: 1, mem: [0.2, 1.0], disk: [1.9, 8.0], uptimeDays: 31 },
+    { id: 110, name: 'discopanel', kind: 'CT', status: 'stopped', coverage: 'stale', pbs: 1, local: 0, last: '2026-11-08T11:30:00+01:00', domains: 1, role: 'DiscoPanel (stopped)', ts: '100.117.39.69', ports: [], notes: 'mcstatus.mariopizzano.eu points here but the CT is stopped: dead endpoint.', node: 'pve', cpu: 0, mem: [0, 2.0], disk: [5.4, 12.0], uptimeDays: null },
+    { id: 111, name: 'baobao', kind: 'CT', status: 'running', coverage: 'redundant', pbs: 7, local: 4, last: '2026-12-12T01:21:00+01:00', domains: 2, role: 'Baobao — Node/Express + Prisma on PostgreSQL', ts: '100.70.23.10', ports: ['80 Node/Express', '22 SSH'], notes: 'baobao.mariopizzano.eu via NPM. Uses baobao_db on CT 107.', node: 'pve', cpu: 2, mem: [0.6, 2.0], disk: [3.2, 10.0], uptimeDays: 35 },
+    { id: 112, name: 'cloudreve', kind: 'CT', status: 'running', coverage: 'redundant', pbs: 7, local: 4, last: '2026-12-12T01:24:00+01:00', domains: 2, role: 'Cloudreve — personal cloud storage', ts: '100.105.12.84', ports: ['5212 Cloudreve', '22 SSH'], notes: 'cr.mariopizzano.eu is the only DNS record pointing directly at the VPS, with no Cloudflare proxy.', node: 'pve', cpu: 1, mem: [0.4, 1.0], disk: [7.5, 20.0], uptimeDays: 38 },
+    { id: 113, name: 'openwebui', kind: 'CT', status: 'running', coverage: 'single', pbs: 7, local: 0, last: '2026-12-12T02:09:00+01:00', domains: 1, role: 'Open WebUI', ts: null, ports: ['8080 web'], notes: 'Local LLM interface.', node: 'pve', cpu: 5, mem: [3.6, 6.0], disk: [9.0, 20.0], uptimeDays: 24 },
+    { id: 115, name: 'homeassistant', kind: 'VM', status: 'running', coverage: 'redundant', pbs: 7, local: 4, last: '2026-12-12T01:33:00+01:00', domains: 2, role: 'Home Assistant OS — home automation (Zigbee/MQTT, alarm, PV)', ts: '100.120.236.101', ports: ['8123 Home Assistant', '1883 Mosquitto', '22 SSH'], notes: 'VM, not CT. HACS add-on failing. WebDAV to Cloudreve for backups.', node: 'pve', cpu: 7, mem: [2.8, 4.0], disk: [12.4, 32.0], uptimeDays: 41 },
+    { id: 116, name: 'media', kind: 'CT', status: 'running', coverage: 'redundant', pbs: 7, local: 4, last: '2026-12-12T02:21:00+01:00', domains: 2, role: 'Media stack: Jellyfin + *arr + qBittorrent + slskd + Seerr', ts: null, ports: ['8096 Jellyfin', '8989 Sonarr', '7878 Radarr', '6767 Bazarr', '9696 Prowlarr', '8080 qBittorrent', '5055 Seerr', '22 SSH'], notes: 'VA-API transcoding on AMD GPU renderD128. Library on Garage via rclone mount.', node: 'pve', cpu: 11, mem: [4.2, 8.0], disk: [16.8, 40.0], uptimeDays: 38 },
+    { id: 117, name: 'sala', kind: 'CT', status: 'running', coverage: 'single', pbs: 7, local: 0, last: '2026-12-12T02:26:00+01:00', domains: 1, role: 'Sala — archive indexing and streaming', ts: null, ports: ['8787 Sala', '22 SSH'], notes: 'Reads the immich bucket on Garage read-only. Config in /etc/sala/sala.env.', node: 'pve', cpu: 2, mem: [1.0, 2.0], disk: [3.0, 10.0], uptimeDays: 38 },
+    { id: 120, name: 'ownfoil', kind: 'CT', status: 'running', coverage: 'single', pbs: 7, local: 0, last: '2026-12-12T01:41:00+01:00', domains: 1, role: 'Ownfoil — Switch game repository', ts: null, ports: ['8465 Ownfoil', '8080 qBittorrent', '22 SSH'], notes: 'Data on hdd.', node: 'pve', cpu: 1, mem: [0.5, 1.0], disk: [8.0, 20.0], uptimeDays: 22 },
+    { id: 121, name: 'immich', kind: 'CT', status: 'running', coverage: 'redundant', pbs: 7, local: 4, last: '2026-12-12T02:21:00+01:00', domains: 2, role: 'Immich — photos and videos', ts: null, ports: ['2283 Immich', '22 SSH'], notes: 'Library on Garage via rclone mount; DB and Redis stay local.', node: 'pve', cpu: 3, mem: [1.8, 4.0], disk: [11.2, 32.0], uptimeDays: 30 },
+    { id: 122, name: 'cups-airprint', kind: 'CT', status: 'running', coverage: 'missing', pbs: 0, local: 0, last: null, domains: 0, role: 'CUPS / AirPrint — network printing', ts: null, ports: ['631 CUPS', '22 SSH'], notes: 'No backup job.', node: 'pve', cpu: 0, mem: [0.1, 0.5], disk: [0.9, 4.0], uptimeDays: 38 },
+    { id: 130, name: 'jellydisc', kind: 'CT', status: 'running', coverage: 'missing', pbs: 0, local: 0, last: null, domains: 0, role: 'Jellydisc — Discord bot for Jellyfin', ts: null, ports: [], notes: 'No backup job; contains /opt/jellydisc/.env with Jellyfin and Discord tokens.', node: 'pve', cpu: 1, mem: [0.2, 1.0], disk: [1.6, 8.0], uptimeDays: 18 },
+    { id: 131, name: 'spotify-dash', kind: 'CT', status: 'running', coverage: 'missing', pbs: 0, local: 0, last: null, domains: 0, role: 'Spotify Dashboard', ts: '100.126.100.31', ports: ['3000 dashboard', '22 SSH'], notes: 'spotify.mariopizzano.eu via NPM. Admin password and SMTP in env: rotate them.', node: 'pve', cpu: 1, mem: [0.3, 1.0], disk: [2.4, 8.0], uptimeDays: 12 }
+  ];
+
+  var storages = [
+    { name: 'main_pool', type: 'ZFS mirror', scope: 'pve', total: '214 GB', usedLabel: '32.3 GB', pct: 15 },
+    { name: 'pve-data', type: 'LVM-thin', scope: 'pve', total: '140.9 GB', usedLabel: '29.4 GB', pct: 21 },
+    { name: 'ssd2', type: 'ext4', scope: 'pve', total: '938 GB', usedLabel: '57 GB', pct: 6 },
+    { name: 'hdd', type: 'ext4', scope: 'pve', total: '688 GB', usedLabel: '349 GB', pct: 54 },
+    { name: 'hdd2', type: 'ext4', scope: 'pve', total: '695 GB', usedLabel: '132 GB', pct: 21 },
+    { name: 'local', type: 'PBS datastore', scope: 'pbs', total: '437 GB', usedLabel: '200 GB', pct: 46 }
+  ];
+
+  var findings = [
+    { severity: 'high', title: '4 active guests without backups',
+      text: '109 speedtest-tracker, 122 cups-airprint, 130 jellydisc and 131 spotify-dash appear in no PBS or local copy. Add them to a vzdump job and verify a restore.',
+      refs: [109, 122, 130, 131] },
+    { severity: 'medium', title: '2 guests with an outdated copy',
+      text: '102 convertx and 110 discopanel have copies but they stop at 8 November, beyond the 7-day threshold. Both are stopped: decide whether to exclude them or keep the copy.',
+      refs: [102, 110] },
+    { severity: 'low', title: '5 guests with a single copy',
+      text: '101 metube, 108 garage, 113 openwebui, 117 sala and 120 ownfoil only have copies on PBS. Consider adding them to the local job on hdd2.',
+      refs: [101, 108, 113, 117, 120] },
+    { severity: 'info', title: '2 guests stopped',
+      text: '102 convertx and 110 discopanel are not running; their public endpoints are down.',
+      refs: [102, 110] }
+  ];
+
+  var tasks = [
+    { type: 'vzdump', target: '101 metube', provider: 'pve', node: 'pve', started: '2026-12-12T01:00:00+01:00', ended: '2026-12-12T01:18:00+01:00', status: 'ok', note: 'snapshot · PBS local' },
+    { type: 'vzdump', target: '105 nginx-ui', provider: 'pve', node: 'pve', started: '2026-12-12T01:00:00+01:00', ended: '2026-12-12T01:09:00+01:00', status: 'ok', note: 'snapshot · PBS local' },
+    { type: 'vzdump', target: '106 vaultwarden', provider: 'pve', node: 'pve', started: '2026-12-12T01:03:00+01:00', ended: '2026-12-12T01:12:00+01:00', status: 'ok', note: 'snapshot · PBS local' },
+    { type: 'vzdump', target: '108 garage', provider: 'pve', node: 'pve', started: '2026-12-12T02:00:00+01:00', ended: '2026-12-12T02:16:00+01:00', status: 'ok', note: 'stop mode · PBS local' },
+    { type: 'vzdump', target: '121 immich', provider: 'pve', node: 'pve', started: '2026-12-12T02:04:00+01:00', ended: '2026-12-12T02:21:00+01:00', status: 'ok', note: 'stop mode · PBS local' },
+    { type: 'verify', target: 'datastore local', provider: 'pbs', node: 'pbs', started: '2026-12-12T03:30:00+01:00', ended: '2026-12-12T03:52:00+01:00', status: 'ok', note: '7 snapshots verified' },
+    { type: 'prune', target: 'datastore local', provider: 'pbs', node: 'pbs', started: '2026-12-12T00:20:00+01:00', ended: '2026-12-12T00:21:00+01:00', status: 'ok', note: 'keep-last 7' },
+    { type: 'gc', target: 'datastore local', provider: 'pbs', node: 'pbs', started: '2026-12-12T00:10:00+01:00', ended: '2026-12-12T00:11:00+01:00', status: 'ok', note: '0 chunks removed' }
+  ];
+
+  var audit = [
+    { time: '10:41', action: 'snapshot.poll', actor: 'system', detail: '19 resources · 4 findings' },
+    { time: '10:41', action: 'health.pbs', actor: 'system', detail: 'ok · 46% used · 61 ms' },
+    { time: '10:41', action: 'health.vps', actor: 'system', detail: 'ok · 14 containers · 0 failed units' },
+    { time: '10:40', action: 'health.pve', actor: 'system', detail: 'ok · 1 node online · 48 ms' },
+    { time: '09:00', action: 'server.start', actor: 'system', detail: '127.0.0.1:8787' },
+    { time: '00:21', action: 'pbs.prune', actor: 'system', detail: 'local · retention keep-last 7' }
+  ];
+
+  /* ---------- helpers ---------- */
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function countBy(state) {
+    return guests.filter(function (g) { return g.coverage === state; }).length;
+  }
+  function pct(part, total) {
+    return total ? Math.round((part / total) * 100) : 0;
+  }
+  function relative(iso) {
+    if (!iso) return '—';
+    var diffMin = Math.round((SNAPSHOT_AT - new Date(iso)) / 60000);
+    if (diffMin < 1) return 'just now';
+    if (diffMin < 60) return diffMin + ' min ago';
+    var diffH = Math.round(diffMin / 60);
+    if (diffH < 24) return diffH + ' h ago';
+    return Math.round(diffH / 24) + ' d ago';
+  }
+  function timeOf(iso) {
+    return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  }
+  function durationOf(task) {
+    if (!task.ended) return 'running';
+    return Math.round((new Date(task.ended) - new Date(task.started)) / 60000) + ' min';
+  }
+  function gb(pair) {
+    return pair[0].toLocaleString('en-GB', { maximumFractionDigits: 1 }) + ' / ' +
+           pair[1].toLocaleString('en-GB', { maximumFractionDigits: 1 }) + ' GB';
+  }
+  function usagePct(pair) {
+    return pair[1] ? Math.round((pair[0] / pair[1]) * 100) : 0;
+  }
+  function coverageChip(state) {
+    var c = COVERAGE[state];
+    return '<span class="cov-chip ' + c.cls + '"><span class="dot ' + c.dot + '" aria-hidden="true"></span>' + esc(c.label) + '</span>';
+  }
+  function stateCell(status) {
+    var isRunning = status === 'running';
+    return '<span class="state"><span class="dot ' + (isRunning ? 'dot-ok' : 'dot-idle') + '" aria-hidden="true"></span>' +
+      (isRunning ? 'running' : 'stopped') + '</span>';
+  }
+  function meter(percent, extraClass) {
+    return '<div class="meter ' + (extraClass || '') + '" role="img" aria-label="' + percent + '% used">' +
+      '<span style="width:' + Math.min(100, Math.max(0, percent)) + '%"></span></div>';
+  }
+  function detailButton(id) {
+    return '<button type="button" class="btn btn-ghost btn-sm" data-guest="' + id + '" aria-label="Open the card for guest ' + id + '">Open</button>';
+  }
+
+  /* ---------- overview ---------- */
+  function renderKpis() {
+    var missing = countBy('missing');
+    var redundant = countBy('redundant');
+    var single = countBy('single');
+    var stale = countBy('stale');
+    var pbs = storages.filter(function (s) { return s.scope === 'pbs'; })[0];
+    var kpis = [
+      { label: 'Guests', value: String(guests.length),
+        note: '17 running · 2 stopped',
+        foot: '18 CT · 1 VM' },
+      { label: 'Redundant coverage', value: redundant + '/' + guests.length,
+        note: pct(redundant, guests.length) + '% with copies in 2 domains',
+        foot: single + ' single · ' + stale + ' stale · ' + missing + ' no copy' },
+      { label: 'No backup', value: String(missing), alert: true,
+        note: 'Add them to a vzdump job',
+        foot: '109 · 122 · 130 · 131' },
+      { label: 'PBS datastore', value: pbs.pct + '%',
+        note: pbs.usedLabel + ' of ' + pbs.total,
+        foot: 'Single disk, no RAID' }
+    ];
+    document.getElementById('kpiGrid').innerHTML = kpis.map(function (k, i) {
+      return '<article class="kpi" style="--i:' + i + '">' +
+        '<p class="kpi-label">' + esc(k.label) + '</p>' +
+        '<p class="kpi-value num">' + esc(k.value) + '</p>' +
+        '<p class="kpi-note">' + esc(k.note) + '</p>' +
+        (k.alert ? '<p class="kpi-flag"><span class="dot dot-danger" aria-hidden="true"></span>high priority</p>' : '') +
+        '<p class="kpi-foot">' + esc(k.foot) + '</p>' +
+        '</article>';
+    }).join('');
+  }
+
+  function renderCoverage() {
+    var total = guests.length;
+    var bar = document.getElementById('coverageBar');
+    bar.innerHTML = COVERAGE_ORDER.map(function (state) {
+      var n = countBy(state);
+      return '<span class="cov-seg ' + COVERAGE[state].bg + '" style="flex-grow:' + n + '"></span>';
+    }).join('');
+    bar.setAttribute('aria-label', 'Coverage split: ' + COVERAGE_ORDER.map(function (s) {
+      return countBy(s) + ' ' + COVERAGE[s].label.toLowerCase();
+    }).join(', '));
+
+    document.getElementById('coverageLegend').innerHTML = COVERAGE_ORDER.map(function (state) {
+      var n = countBy(state);
+      return '<div class="cov-row">' +
+        '<span class="dot ' + COVERAGE[state].dot + '" aria-hidden="true"></span>' +
+        '<span class="cov-name">' + esc(COVERAGE[state].label) +
+          '<span class="cov-hint">' + esc(COVERAGE[state].hint) + '</span></span>' +
+        '<span class="cov-count">' + n + '</span>' +
+        '<span class="cov-pct">' + pct(n, total) + '%</span>' +
+        '</div>';
+    }).join('');
+  }
+
+  function renderStorage() {
+    document.getElementById('storageList').innerHTML = storages.map(function (s) {
+      return '<div class="storage-row">' +
+        '<div class="storage-head">' +
+          '<span class="storage-name">' + esc(s.name) + '</span>' +
+          '<span class="storage-type">' + esc(s.type) + '</span>' +
+          '<span class="storage-val num">' + esc(s.usedLabel) + ' · ' + s.pct + '%</span>' +
+        '</div>' +
+        meter(s.pct, s.pct >= 85 ? 'meter-warn' : (s.scope === 'pbs' ? 'meter-pbs' : '')) +
+        '</div>';
+    }).join('');
+  }
+
+  function renderFindings() {
+    document.getElementById('findingCount').textContent = findings.length;
+    document.getElementById('findingList').innerHTML = findings.map(function (f) {
+      var refs = f.refs && f.refs.length
+        ? '<div class="ref-chips">' + f.refs.map(function (id) {
+            return '<button type="button" class="ref-chip" data-guest="' + id + '">#' + id + '</button>';
+          }).join('') + '</div>'
+        : '';
+      return '<div class="finding">' +
+        '<span class="sev sev-' + esc(f.severity) + '">' + esc(f.severity.toUpperCase()) + '</span>' +
+        '<div><p class="finding-title">' + esc(f.title) + '</p>' +
+        '<p class="finding-text">' + esc(f.text) + '</p>' + refs + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function renderRecentTasks() {
+    var rows = tasks.slice(0, 5).map(function (t) {
+      return '<div class="spec" style="border-bottom:1px solid var(--border-soft)">' +
+        '<span class="spec-label" style="display:flex;align-items:center;gap:7px">' +
+          '<span class="dot dot-ok" aria-hidden="true"></span>' +
+          '<span class="mono" style="font-size:11px;color:var(--fg-2)">' + esc(t.type) + '</span>' +
+          '<span style="font-size:12px">' + esc(t.target) + '</span>' +
+        '</span>' +
+        '<span class="spec-value">' + timeOf(t.started) + ' · ' + esc(durationOf(t)) + '</span>' +
+        '</div>';
+    }).join('');
+    document.getElementById('recentTasks').innerHTML = rows;
+  }
+
+  /* ---------- guest views ---------- */
+  var guestState = { q: '', kind: 'all', status: 'all', coverage: 'all' };
+
+  function renderGuestChips() {
+    var chips = [{ key: 'all', label: 'All', count: guests.length }].concat(
+      COVERAGE_ORDER.map(function (state) {
+        return { key: state, label: COVERAGE[state].label, count: countBy(state), dot: COVERAGE[state].dot };
+      })
+    );
+    document.getElementById('guestCoverageChips').innerHTML = chips.map(function (c) {
+      return '<button type="button" class="chip chip-state" data-coverage="' + c.key + '" aria-pressed="' +
+        (guestState.coverage === c.key) + '">' +
+        (c.dot ? '<span class="dot ' + c.dot + '" aria-hidden="true"></span>' : '') +
+        esc(c.label) + ' <span class="chip-count">' + c.count + '</span></button>';
+    }).join('');
+  }
+
+  function filteredGuests() {
+    var q = guestState.q.trim().toLowerCase();
+    return guests.filter(function (g) {
+      if (guestState.kind !== 'all' && g.kind !== guestState.kind) return false;
+      if (guestState.status !== 'all' && g.status !== guestState.status) return false;
+      if (guestState.coverage !== 'all' && g.coverage !== guestState.coverage) return false;
+      if (!q) return true;
+      return (g.name + ' ' + g.id + ' ' + g.role + ' ' + (g.ts || '')).toLowerCase().indexOf(q) !== -1;
+    });
+  }
+
+  function renderGuests() {
+    var list = filteredGuests();
+    var body = document.getElementById('guestBody');
+    var countLabel = list.length === guests.length
+      ? guests.length + ' guests'
+      : list.length + ' of ' + guests.length + ' guests';
+    document.getElementById('guestCount').textContent = countLabel;
+
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="7" data-label="">' +
+        '<div class="empty"><p class="empty-title">No guests match these filters</p>' +
+        '<p class="empty-text">Try another name, or clear the search and filters to get back to all 19 guests.</p>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-reset-guests>Clear filters</button></div>' +
+        '</td></tr>';
+      return;
+    }
+
+    body.innerHTML = list.map(function (g, i) {
+      return '<tr data-row-guest="' + g.id + '" style="--i:' + i + '" tabindex="0">' +
+        '<td class="vmid" data-label="ID">#' + g.id + '</td>' +
+        '<td data-label="Guest"><span class="cell-title">' + esc(g.name) + '</span>' +
+          '<span class="cell-sub od-truncate" title="' + esc(g.role) + '">' + esc(g.role) + '</span></td>' +
+        '<td data-label="Type"><span class="pill-kind">' + esc(g.kind) + '</span></td>' +
+        '<td data-label="State">' + stateCell(g.status) + '</td>' +
+        '<td data-label="Coverage">' + coverageChip(g.coverage) + '</td>' +
+        '<td class="nowrap" data-label="Last copy"><span class="mono" style="font-size:11.5px">' + esc(relative(g.last)) + '</span></td>' +
+        '<td data-label="Card">' + detailButton(g.id) + '</td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  function renderBackup() {
+    var total = guests.length;
+    document.getElementById('backupStateCards').innerHTML = COVERAGE_ORDER.map(function (state, i) {
+      return '<article class="state-card" style="--i:' + i + '">' +
+        '<div class="state-card-top"><span class="dot ' + COVERAGE[state].dot + '" aria-hidden="true"></span>' +
+          '<span class="state-card-label">' + esc(COVERAGE[state].label) + '</span></div>' +
+        '<p class="state-card-value num">' + countBy(state) + '</p>' +
+        '<p class="state-card-def">' + esc(COVERAGE[state].hint) + ' · ' + pct(countBy(state), total) + '%</p>' +
+        '</article>';
+    }).join('');
+
+    renderBackupChips();
+    renderBackupRows();
+  }
+
+  var backupFilter = 'all';
+
+  function renderBackupChips() {
+    var chips = [{ key: 'all', label: 'All', count: guests.length }].concat(
+      COVERAGE_ORDER.map(function (state) {
+        return { key: state, label: COVERAGE[state].label, count: countBy(state), dot: COVERAGE[state].dot };
+      })
+    );
+    document.getElementById('backupChips').innerHTML = chips.map(function (c) {
+      return '<button type="button" class="chip chip-state" data-backup-filter="' + c.key + '" aria-pressed="' +
+        (backupFilter === c.key) + '">' +
+        (c.dot ? '<span class="dot ' + c.dot + '" aria-hidden="true"></span>' : '') +
+        esc(c.label) + ' <span class="chip-count">' + c.count + '</span></button>';
+    }).join('');
+  }
+
+  function renderBackupRows() {
+    var list = backupFilter === 'all'
+      ? guests.slice()
+      : guests.filter(function (g) { return g.coverage === backupFilter; });
+    document.getElementById('backupCount').textContent = backupFilter === 'all'
+      ? guests.length + ' guests'
+      : list.length + ' of ' + guests.length + ' guests';
+    var body = document.getElementById('backupBody');
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="7" data-label=""><div class="empty">' +
+        '<p class="empty-title">No guests in this state</p>' +
+        '<p class="empty-text">Every guest in this instance falls under another coverage state.</p></div></td></tr>';
+      return;
+    }
+    body.innerHTML = list.map(function (g, i) {
+      return '<tr data-row-guest="' + g.id + '" style="--i:' + i + '" tabindex="0">' +
+        '<td data-label="Guest"><span class="cell-title">#' + g.id + ' · ' + esc(g.name) + '</span>' +
+          '<span class="cell-sub od-truncate" title="' + esc(g.role) + '">' + esc(g.role) + '</span></td>' +
+        '<td class="right" data-label="PBS copies"><span class="mono">' + g.pbs + '</span></td>' +
+        '<td class="right" data-label="Local copies"><span class="mono">' + g.local + '</span></td>' +
+        '<td class="nowrap" data-label="Last copy"><span class="mono" style="font-size:11.5px">' + esc(relative(g.last)) + '</span></td>' +
+        '<td class="right" data-label="Domains"><span class="mono">' + g.domains + '</span></td>' +
+        '<td data-label="State">' + coverageChip(g.coverage) + '</td>' +
+        '<td data-label="Card">' + detailButton(g.id) + '</td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  /* ---------- tasks ---------- */
+  var taskFilter = 'all';
+
+  function renderTaskChips() {
+    var chips = [
+      { key: 'all', label: 'All', count: tasks.length },
+      { key: 'error', label: 'Errors only', count: tasks.filter(function (t) { return t.status === 'error'; }).length },
+      { key: 'pve', label: 'PVE', count: tasks.filter(function (t) { return t.provider === 'pve'; }).length },
+      { key: 'pbs', label: 'PBS', count: tasks.filter(function (t) { return t.provider === 'pbs'; }).length }
+    ];
+    document.getElementById('taskChips').innerHTML = chips.map(function (c) {
+      return '<button type="button" class="chip" data-task-filter="' + c.key + '" aria-pressed="' +
+        (taskFilter === c.key) + '">' + esc(c.label) + ' <span class="chip-count">' + c.count + '</span></button>';
+    }).join('');
+  }
+
+  function renderTasks() {
+    var list = taskFilter === 'all' ? tasks.slice()
+      : taskFilter === 'error' ? tasks.filter(function (t) { return t.status === 'error'; })
+      : tasks.filter(function (t) { return t.provider === taskFilter; });
+    document.getElementById('taskCount').textContent = list.length + ' of ' + tasks.length + ' tasks';
+    renderTaskChips();
+    var body = document.getElementById('taskBody');
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="6" data-label=""><div class="empty">' +
+        '<p class="empty-title">No failed tasks in the last 24 hours</p>' +
+        '<p class="empty-text">This filter shows errors only, and there are none. A good sign, not an empty list by accident.</p>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-reset-tasks>Show all tasks</button></div></td></tr>';
+      return;
+    }
+    body.innerHTML = list.map(function (t, i) {
+      return '<tr style="--i:' + i + '">' +
+        '<td data-label="Type"><span class="mono" style="font-size:11.5px;font-weight:600">' + esc(t.type) + '</span></td>' +
+        '<td data-label="Target"><span class="cell-title" style="font-size:12.5px">' + esc(t.target) + '</span>' +
+          '<span class="cell-sub">' + esc(t.note) + '</span></td>' +
+        '<td data-label="Provider"><span class="pill-kind">' + esc(t.provider) + '</span></td>' +
+        '<td class="nowrap" data-label="Started"><span class="mono" style="font-size:11.5px">' + timeOf(t.started) + '</span></td>' +
+        '<td class="right" data-label="Duration"><span class="mono" style="font-size:11.5px">' + esc(durationOf(t)) + '</span></td>' +
+        '<td data-label="Outcome"><span class="state"><span class="dot ' + (t.status === 'ok' ? 'dot-ok' : t.status === 'error' ? 'dot-danger' : 'dot-warn') +
+          '" aria-hidden="true"></span>' + (t.status === 'ok' ? 'ok' : t.status === 'error' ? 'error' : 'running') + '</span></td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  function renderAudit() {
+    document.getElementById('auditList').innerHTML = audit.map(function (a) {
+      return '<div class="audit-item">' +
+        '<span class="audit-time">' + esc(a.time) + '</span>' +
+        '<div><p class="audit-action">' + esc(a.action) + '</p>' +
+        '<p class="audit-detail">' + esc(a.detail) + '</p>' +
+        '<p class="audit-actor">' + esc(a.actor) + '</p></div>' +
+        '</div>';
+    }).join('');
+  }
+
+  /* ---------- host storage ---------- */
+  function renderHostStorage() {
+    var pve = storages.filter(function (s) { return s.scope === 'pve'; });
+    document.getElementById('hostStorageBody').innerHTML = pve.map(function (s, i) {
+      return '<tr style="--i:' + i + '">' +
+        '<td data-label="Storage"><span class="cell-title" style="font-size:12.5px">' + esc(s.name) + '</span></td>' +
+        '<td data-label="Type"><span class="mono" style="font-size:11px;color:var(--muted)">' + esc(s.type) + '</span></td>' +
+        '<td class="right nowrap" data-label="Size"><span class="mono" style="font-size:11.5px">' + esc(s.total) + '</span></td>' +
+        '<td class="right nowrap" data-label="Used"><span class="mono" style="font-size:11.5px">' + esc(s.usedLabel) + ' · ' + s.pct + '%</span></td>' +
+        '<td data-label="Fill" style="min-width:120px">' + meter(s.pct, s.pct >= 85 ? 'meter-warn' : '') + '</td>' +
+        '</tr>';
+    }).join('');
+
+    var pbs = storages.filter(function (s) { return s.scope === 'pbs'; })[0];
+    document.getElementById('pbsStore').innerHTML =
+      '<div class="storage-list">' +
+        '<div class="storage-row">' +
+          '<div class="storage-head"><span class="storage-name">local</span>' +
+            '<span class="storage-type">' + esc(pbs.type) + '</span>' +
+            '<span class="storage-val num">' + esc(pbs.usedLabel) + ' · ' + pbs.pct + '%</span></div>' +
+          meter(pbs.pct, 'meter-pbs') +
+          '<p class="hint" style="margin-top:6px">' + esc(pbs.usedLabel) + ' of ' + esc(pbs.total) + ' · snapshots and guest copies</p>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel-foot" style="margin-top:16px"><span>Prune every 2 days · verify 03:30 · GC 00:10</span></div>';
+  }
+
+  /* ---------- drawer ---------- */
+  var drawer = document.getElementById('drawer');
+  var drawerBody = document.getElementById('drawerBody');
+  var drawerTitle = document.getElementById('drawerTitle');
+  var drawerId = document.getElementById('drawerId');
+
+  function openGuest(id) {
+    var g = guests.filter(function (x) { return x.id === Number(id); })[0];
+    if (!g) return;
+    drawerTitle.textContent = g.name;
+    drawerId.textContent = 'pve:' + (g.kind === 'VM' ? 'vm' : 'ct') + '/' + g.id;
+
+    var copies = [
+      { label: 'PBS', value: g.pbs + ' copies' },
+      { label: 'Local', value: g.local + ' copies' }
+    ];
+    var ports = g.ports.length
+      ? '<div class="port-chips">' + g.ports.map(function (p) { return '<span class="port-chip">' + esc(p) + '</span>'; }).join('') + '</div>'
+      : '<p class="hint">No documented ports in the overlay.</p>';
+
+    drawerBody.innerHTML =
+      '<div class="drawer-section">' +
+        '<div class="od-row" style="--od-gap:8px;flex-wrap:wrap">' +
+          stateCell(g.status) +
+          '<span class="pill-kind">' + esc(g.kind) + '</span>' +
+          coverageChip(g.coverage) +
+        '</div>' +
+        '<p class="hint">' + esc(g.role) + '</p>' +
+      '</div>' +
+
+      '<div class="drawer-section">' +
+        '<p class="drawer-section-title">Identity</p>' +
+        '<dl class="kv">' +
+          '<dt>Host</dt><dd>' + esc(g.node) + '</dd>' +
+          '<dt>VMID</dt><dd class="mono">' + g.id + '</dd>' +
+          '<dt>Tailscale</dt><dd class="mono">' + (g.ts ? esc(g.ts) : '—') + '</dd>' +
+          '<dt>Uptime</dt><dd>' + (g.uptimeDays ? g.uptimeDays + ' days' : 'stopped') + '</dd>' +
+        '</dl>' +
+      '</div>' +
+
+      '<div class="drawer-section">' +
+        '<p class="drawer-section-title">Ports</p>' + ports +
+      '</div>' +
+
+      '<div class="drawer-section">' +
+        '<p class="drawer-section-title">Resources</p>' +
+        '<div class="usages">' +
+          usageRow('CPU', g.cpu + '%', g.cpu, '') +
+          usageRow('RAM', gb(g.mem), usagePct(g.mem), '') +
+          usageRow('Disk', gb(g.disk), usagePct(g.disk), '') +
+        '</div>' +
+      '</div>' +
+
+      '<div class="drawer-section">' +
+        '<p class="drawer-section-title">Backup</p>' +
+        '<dl class="kv">' +
+          '<dt>State</dt><dd>' + coverageChip(g.coverage) + '</dd>' +
+          '<dt>Domains</dt><dd>' + g.domains + ' of 2</dd>' +
+          '<dt>Last copy</dt><dd>' + esc(relative(g.last)) + '</dd>' +
+          copies.map(function (c) { return '<dt>' + esc(c.label) + '</dt><dd class="mono">' + esc(c.value) + '</dd>'; }).join('') +
+        '</dl>' +
+      '</div>' +
+
+      '<div class="drawer-section">' +
+        '<p class="drawer-section-title">Overlay notes</p>' +
+        '<div class="note-box">' + esc(g.notes) + '</div>' +
+      '</div>' +
+
+      '<p class="readonly-line"><svg class="od-icon" style="--od-icon-size:14px" aria-hidden="true"><use href="#i-lock"/></svg>' +
+        'Read-only: phase 1 has no write actions.</p>';
+
+    drawer.showModal();
+    drawerBody.scrollTop = 0;
+    document.getElementById('drawerClose').focus();
+  }
+
+  function usageRow(label, value, percent, extra) {
+    return '<div>' +
+      '<div class="usage-head"><span class="usage-label">' + esc(label) + '</span>' +
+      '<span class="usage-val">' + esc(value) + (percent ? ' · ' + percent + '%' : '') + '</span></div>' +
+      meter(percent || 0, extra || '') +
+      '</div>';
+  }
+
+  /* ---------- navigation ---------- */
+  var VIEW_META = {
+    overview: { title: 'Overview', sub: 'Your infrastructure at a glance.' },
+    guests: { title: 'Guests', sub: '18 CTs and 1 VM normalized from Proxmox VE, with role and coverage.' },
+    backup: { title: 'Backup coverage', sub: 'Multiple sources, failure domains and copy freshness.' },
+    hosts: { title: 'Hosts', sub: 'PVE, PBS and the rp VPS: versions, storage and capacity.' },
+    vps: { title: 'VPS rp', sub: 'Public ingress host: containers, domains, services and what can be managed.' },
+    tasks: { title: 'Tasks & audit', sub: 'Normalized PVE and PBS outcomes and the append-only log.' }
+  };
+
+  function centerActiveNav() {
+    var nav = document.querySelector('.nav');
+    var active = document.querySelector('.nav-btn[aria-current="page"]');
+    if (!nav || !active) return;
+    if (nav.scrollWidth <= nav.clientWidth + 2) return;
+    var navRect = nav.getBoundingClientRect();
+    var btnRect = active.getBoundingClientRect();
+    var delta = (btnRect.left + btnRect.width / 2) - (navRect.left + navRect.width / 2);
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    nav.scrollBy({ left: delta, behavior: reduce ? 'auto' : 'smooth' });
+  }
+
+  function setView(name) {
+    if (!VIEW_META[name]) return;
+    document.querySelectorAll('[data-view-panel]').forEach(function (section) {
+      section.hidden = section.getAttribute('data-view-panel') !== name;
+    });
+    document.querySelectorAll('.nav-btn').forEach(function (btn) {
+      if (btn.getAttribute('data-view') === name) {
+        btn.setAttribute('aria-current', 'page');
+      } else {
+        btn.removeAttribute('aria-current');
+      }
+    });
+    document.getElementById('viewTitle').textContent = VIEW_META[name].title;
+    document.getElementById('viewSubtitle').textContent = VIEW_META[name].sub;
+    centerActiveNav();
+    if (drawer.open) drawer.close();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  /* ---------- toast ---------- */
+  var toast = document.getElementById('toast');
+  var toastText = document.getElementById('toastText');
+  var toastTimer = null;
+  function showToast(message) {
+    toastText.textContent = message;
+    toast.hidden = false;
+    if (toastTimer) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { toast.hidden = true; }, 3600);
+  }
+
+  /* ---------- events ---------- */
+  document.querySelectorAll('.nav-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { setView(btn.getAttribute('data-view')); });
+  });
+
+  document.addEventListener('click', function (event) {
+    var go = event.target.closest('[data-go]');
+    if (go) { setView(go.getAttribute('data-go')); return; }
+
+    var guestBtn = event.target.closest('[data-guest]');
+    if (guestBtn) { event.stopPropagation(); openGuest(guestBtn.getAttribute('data-guest')); return; }
+
+    var reset = event.target.closest('[data-reset-guests]');
+    if (reset) {
+      guestState = { q: '', kind: 'all', status: 'all', coverage: 'all' };
+      document.getElementById('guestSearch').value = '';
+      document.getElementById('filterKind').value = 'all';
+      document.getElementById('filterStatus').value = 'all';
+      renderGuestChips();
+      renderGuests();
+      return;
+    }
+
+    var resetTasks = event.target.closest('[data-reset-tasks]');
+    if (resetTasks) { taskFilter = 'all'; renderTasks(); return; }
+  });
+
+  document.getElementById('guestBody').addEventListener('click', function (event) {
+    var row = event.target.closest('tr[data-row-guest]');
+    if (!row) return;
+    if (event.target.closest('button')) return;
+    openGuest(row.getAttribute('data-row-guest'));
+  });
+  document.getElementById('guestBody').addEventListener('keydown', function (event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    var row = event.target.closest('tr[data-row-guest]');
+    if (!row) return;
+    event.preventDefault();
+    openGuest(row.getAttribute('data-row-guest'));
+  });
+  document.getElementById('backupBody').addEventListener('click', function (event) {
+    var row = event.target.closest('tr[data-row-guest]');
+    if (!row) return;
+    if (event.target.closest('button')) return;
+    openGuest(row.getAttribute('data-row-guest'));
+  });
+  document.getElementById('backupBody').addEventListener('keydown', function (event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    var row = event.target.closest('tr[data-row-guest]');
+    if (!row) return;
+    event.preventDefault();
+    openGuest(row.getAttribute('data-row-guest'));
+  });
+
+  document.getElementById('guestCoverageChips').addEventListener('click', function (event) {
+    var chip = event.target.closest('[data-coverage]');
+    if (!chip) return;
+    guestState.coverage = chip.getAttribute('data-coverage');
+    renderGuestChips();
+    renderGuests();
+  });
+  document.getElementById('backupChips').addEventListener('click', function (event) {
+    var chip = event.target.closest('[data-backup-filter]');
+    if (!chip) return;
+    backupFilter = chip.getAttribute('data-backup-filter');
+    renderBackupChips();
+    renderBackupRows();
+  });
+  document.getElementById('taskChips').addEventListener('click', function (event) {
+    var chip = event.target.closest('[data-task-filter]');
+    if (!chip) return;
+    taskFilter = chip.getAttribute('data-task-filter');
+    renderTasks();
+  });
+
+  document.getElementById('guestSearch').addEventListener('input', function (event) {
+    guestState.q = event.target.value;
+    renderGuests();
+  });
+  document.getElementById('filterKind').addEventListener('change', function (event) {
+    guestState.kind = event.target.value;
+    renderGuests();
+  });
+  document.getElementById('filterStatus').addEventListener('change', function (event) {
+    guestState.status = event.target.value;
+    renderGuests();
+  });
+
+  document.getElementById('drawerClose').addEventListener('click', function () { drawer.close(); });
+  drawer.addEventListener('click', function (event) {
+    if (event.target === drawer) drawer.close();
+  });
+
+  /* ---------- theme toggle ---------- */
+  var themeToggle = document.getElementById('themeToggle');
+  function currentTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  }
+  function syncThemeButton() {
+    var dark = currentTheme() === 'dark';
+    themeToggle.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    var label = dark ? 'Switch to light mode' : 'Switch to dark mode';
+    themeToggle.setAttribute('aria-label', label);
+    themeToggle.setAttribute('title', label);
+  }
+  themeToggle.addEventListener('click', function () {
+    var next = currentTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { window.localStorage.setItem('unidash-theme', next); } catch (error) { /* in-memory only */ }
+    syncThemeButton();
+  });
+  syncThemeButton();
+
+  var probeBtn = document.getElementById('probeBtn');
+  if (probeBtn) {
+    probeBtn.addEventListener('click', function () {
+      showToast('Sketch: the probe is simulated; the real one calls the read-only agent over SSH.');
+    });
+  }
+
+  document.getElementById('refreshBtn').addEventListener('click', function () {
+    var btn = document.getElementById('refreshBtn');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.classList.add('is-busy');
+    window.setTimeout(function () {
+      btn.classList.remove('is-busy');
+      btn.disabled = false;
+      showToast('Sketch on sample data: SSE polling connects when the backend is running.');
+    }, 650);
+  });
+
+  /* ---------- init ---------- */
+  renderKpis();
+  renderCoverage();
+  renderStorage();
+  renderFindings();
+  renderRecentTasks();
+  renderGuestChips();
+  renderGuests();
+  renderBackup();
+  renderHostStorage();
+  renderTasks();
+  renderAudit();
+  document.getElementById('snapshotLabel').textContent =
+    'snapshot · ' + SNAPSHOT_AT.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  centerActiveNav();
+})();
+</script>
+</body>
+</html>
