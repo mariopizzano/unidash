@@ -359,8 +359,8 @@ function parseUi(value: unknown, toolNames: Set<string>): PluginUiManifest {
         const fields: PluginUiFormField[] = w.fields.map((field, fi) => {
           const f = asRecord(field, `${wField}.fields[${fi}]`);
           const ftype = reqString(f.type, `${wField}.fields[${fi}].type`, 20);
-          if (!['string', 'number', 'boolean', 'select'].includes(ftype)) {
-            fail(`${wField}.fields[${fi}].type must be string, number, boolean or select`);
+          if (!['string', 'password', 'number', 'boolean', 'select'].includes(ftype)) {
+            fail(`${wField}.fields[${fi}].type must be string, password, number, boolean or select`);
           }
           const options = f.options !== undefined ? parseConfigOptions(f.options, `${wField}.fields[${fi}].options`) : undefined;
           if (ftype === 'select' && !options) fail(`${wField}.fields[${fi}].options is required for select fields`);
@@ -548,6 +548,9 @@ export function parseRegistryDocument(value: unknown): RegistryDocument {
 }
 
 function validateValue(schema: Obj, value: unknown, path: string): void {
+  if (Array.isArray(schema.enum) && !schema.enum.includes(value)) {
+    throw new PluginError(400, `invalid arguments: ${path} must be one of: ${schema.enum.map(String).join(', ')}`);
+  }
   const expected = schema.type;
   if (typeof expected === 'string') {
     if (expected === 'object') {
@@ -620,9 +623,6 @@ function validateValue(schema: Obj, value: unknown, path: string): void {
       if (value !== null) throw new PluginError(400, `invalid arguments: ${path} must be null`);
       return;
     }
-  }
-  if (Array.isArray(schema.enum) && !schema.enum.includes(value)) {
-    throw new PluginError(400, `invalid arguments: ${path} must be one of: ${schema.enum.map(String).join(', ')}`);
   }
 }
 
