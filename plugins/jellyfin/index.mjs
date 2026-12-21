@@ -11,13 +11,28 @@ function headers(ctx) {
   };
 }
 
-async function getJson(ctx, path, query) {
-  return ctx.http.json({
+async function call(ctx, method, path, options = {}) {
+  const res = await ctx.http.raw({
     url: `${baseUrl(ctx.config)}${path}`,
+    method,
     headers: headers(ctx),
-    ...(query ? { query } : {}),
-    timeoutMs: 10_000,
+    ...(options.query ? { query: options.query } : {}),
+    ...(options.body !== undefined ? { json: options.body } : {}),
+    timeoutMs: options.timeoutMs ?? 15_000,
   });
+  if (res.status < 200 || res.status >= 300) {
+    throw new Error(`Jellyfin HTTP ${res.status} for ${path}: ${res.body.slice(0, 300)}`);
+  }
+  if (!res.body.trim()) return null;
+  try {
+    return JSON.parse(res.body);
+  } catch {
+    return res.body;
+  }
+}
+
+async function getJson(ctx, path, query) {
+  return call(ctx, 'GET', path, { ...(query ? { query } : {}), timeoutMs: 10_000 });
 }
 
 function normalizeSession(session) {
@@ -36,6 +51,18 @@ function normalizeSession(session) {
   };
 }
 
+function normalizeUser(user) {
+  const policy = user?.Policy ?? {};
+  return {
+    id: String(user?.Id ?? ''),
+    name: String(user?.Name ?? ''),
+    isAdmin: policy.IsAdministrator === true,
+    isDisabled: policy.IsDisabled === true,
+    lastLogin: user?.LastLoginDate ? String(user.LastLoginDate) : null,
+    lastActivity: user?.LastActivityDate ? String(user.LastActivityDate) : null,
+  };
+}
+
 async function loadSessions(ctx) {
   const sessions = await getJson(ctx, '/Sessions');
   if (!Array.isArray(sessions)) return [];
@@ -51,6 +78,43 @@ async function loadLibraries(ctx) {
     locations: Array.isArray(folder?.Locations) ? folder.Locations.map(String) : [],
     itemId: folder?.ItemId ? String(folder.ItemId) : '',
   }));
+}
+
+async function listUsers(ctx) {
+  const users = await getJson(ctx, '/Users');
+  const list = Array.isArray(users) ? users.map(normalizeUser) : [];
+  return {
+    total: list.length,
+    admins: list.filter((u) => u.isAdmin).length,
+    disabled: list.filter((u) => u.isDisabled).length,
+    users: list,
+  };
+}
+
+async function resolveUser(ctx, args) {
+  const userId = typeof args.userId === 'string' ? args.userId.trim() : '';
+  const username = typeof args.username === 'string' ? args.username.trim() : '';
+  if (!userId && !username) throw new Error('userId or username is required');
+  if (userId) {
+    return await getJson(ctx, `/Users/${encodeURIComponent(userId)}`);
+  }
+  const users = await getJson(ctx, '/Users');
+  const match = (Array.isArray(users) ? users : []).find(
+    (u) => String(u?.Name ?? '').toLowerCase() === username.toLowerCase(),
+  );
+  if (!match?.Id) throw new Error(`Jellyfin user not found: ${username}`);
+  return match;
+}
+
+async function updatePolicy(ctx, user, patch) {
+  if (!user?.Id) throw new Error('user has no Id');
+  if (!user.Policy || typeof user.Policy !== 'object') {
+    throw new Error(`Jellyfin did not return a policy for user ${user.Id}; refusing to replace it blindly`);
+  }
+  await call(ctx, 'POST', `/Users/${encodeURIComponent(user.Id)}/Policy`, {
+    body: { ...user.Policy, ...patch },
+  });
+  return await getJson(ctx, `/Users/${encodeURIComponent(user.Id)}`);
 }
 
 async function overview(ctx) {
@@ -113,6 +177,44 @@ export default {
         libraries: async () => {
           const libraries = await loadLibraries(ctx);
           return { total: libraries.length, libraries };
+        },
+        users: async () => await listUsers(ctx),
+        create_user: async (args) => {
+          const name = String(args.name ?? '').trim();
+          if (!name) throw new Error('name is required');
+          const body = { Name: name };
+          if (typeof args.password === 'string' && args.password.length > 0) body.Password = args.password;
+          let created = await call(ctx, 'POST', '/Users/New', { body });
+          if (args.isAdmin === true && created?.Id) {
+            const current = await getJson(ctx, `/Users/${encodeURIComponent(created.Id)}`);
+            created = await updatePolicy(ctx, current, { IsAdministrator: true });
+          }
+          return { user: normalizeUser(created) };
+        },
+        set_password: async (args) => {
+          const user = await resolveUser(ctx, args);
+          const newPassword = String(args.newPassword ?? '');
+          if (newPassword.length === 0) throw new Error('newPassword is required');
+          await call(ctx, 'POST', '/Users/Password', {
+            query: { userId: user.Id },
+            body: { NewPw: newPassword },
+          });
+          return { ok: true, userId: String(user.Id), name: String(user.Name ?? '') };
+        },
+        set_user_enabled: async (args) => {
+          const user = await resolveUser(ctx, args);
+          const enabled = args.enabled !== false;
+          const updated = await updatePolicy(ctx, user, { IsDisabled: !enabled });
+          return { ok: true, user: normalizeUser(updated) };
+        },
+        delete_user: async (args) => {
+          const user = await resolveUser(ctx, args);
+          await call(ctx, 'DELETE', `/Users/${encodeURIComponent(user.Id)}`);
+          return { ok: true, userId: String(user.Id), name: String(user.Name ?? ''), deleted: true };
+        },
+        refresh_library: async () => {
+          await call(ctx, 'POST', '/Library/Refresh');
+          return { ok: true, started: true };
         },
       },
       health: async () => {

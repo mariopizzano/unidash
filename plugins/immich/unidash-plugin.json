@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "immich",
   "name": "Immich",
-  "version": "1.0.0",
-  "description": "Immich server version, photo/video counts, storage usage and per-user statistics.",
+  "version": "1.1.0",
+  "description": "Immich library and storage overview, queue controls, manual jobs and user administration.",
   "author": "Mario Pizzano",
   "license": "MIT",
   "homepage": "https://github.com/mariopizzano/unidash/tree/main/plugins/immich",
@@ -14,7 +14,9 @@
   "keywords": [
     "immich",
     "photos",
-    "storage"
+    "storage",
+    "queues",
+    "users"
   ],
   "compatibility": {
     "pluginApi": 1,
@@ -24,7 +26,7 @@
   "files": [
     {
       "path": "index.mjs",
-      "sha256": "b994b4942ceb210baac31733231fe26999214773dac58dc4ff470213c288f135"
+      "sha256": "a5a6af9c474f1b326a15b2737f61e4b7e83a13ab67e69bcb851944dc1a64c646"
     }
   ],
   "config": [
@@ -42,7 +44,7 @@
       "type": "secret",
       "required": true,
       "env": "IMMICH_API_KEY",
-      "help": "Account Settings → API Keys. Server statistics require an administrator key."
+      "help": "Administrator API key. Read tools need server.about, server.statistics, server.storage and user.read; write tools additionally need adminUser.*, queue.read/update and job.create."
     },
     {
       "key": "insecureTls",
@@ -79,6 +81,225 @@
       "inputSchema": {
         "type": "object",
         "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "admin_users",
+      "title": "Admin users",
+      "description": "Detailed Immich user list with ids, admin flags, status and quota usage.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_user",
+      "title": "Create user",
+      "description": "Create an Immich user (write). Requires adminUser.create.",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "User email",
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+          },
+          "password": {
+            "type": "string",
+            "description": "Initial password",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "isAdmin": {
+            "type": "boolean",
+            "description": "Grant administrator privileges"
+          },
+          "quotaSizeInBytes": {
+            "type": "integer",
+            "description": "Storage quota in bytes",
+            "minimum": 0
+          },
+          "shouldChangePassword": {
+            "type": "boolean",
+            "description": "Require password change at next login"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_user",
+      "title": "Update user",
+      "description": "Update Immich user fields (write). Requires adminUser.update; requires userId plus at least one field.",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "Immich user id",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "description": "New email",
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+          },
+          "password": {
+            "type": "string",
+            "description": "New password",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "isAdmin": {
+            "type": "boolean",
+            "description": "Grant or revoke administrator privileges"
+          },
+          "quotaSizeInBytes": {
+            "type": "integer",
+            "description": "Storage quota in bytes",
+            "minimum": 0
+          },
+          "shouldChangePassword": {
+            "type": "boolean",
+            "description": "Require password change at next login"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_user",
+      "title": "Delete user",
+      "description": "Delete an Immich user (write, destructive). Requires adminUser.delete; force optionally deletes users with assets.",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "Immich user id",
+            "minLength": 1
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Force delete even if the user has assets"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "queues",
+      "title": "Queues",
+      "description": "Immich job queues with paused state and job counts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_queue_paused",
+      "title": "Pause / resume queue",
+      "description": "Pause or resume an Immich job queue (write). Requires queue.update.",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "thumbnailGeneration",
+              "metadataExtraction",
+              "videoConversion",
+              "faceDetection",
+              "facialRecognition",
+              "smartSearch",
+              "duplicateDetection",
+              "backgroundTask",
+              "storageTemplateMigration",
+              "migration",
+              "search",
+              "sidecar",
+              "library",
+              "notifications",
+              "backupDatabase",
+              "ocr",
+              "workflow",
+              "integrityCheck",
+              "editor"
+            ],
+            "description": "Queue name"
+          },
+          "paused": {
+            "type": "boolean",
+            "description": "true pauses the queue, false resumes it"
+          }
+        },
+        "required": [
+          "name",
+          "paused"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_job",
+      "title": "Run manual job",
+      "description": "Run a manual Immich job (write). Requires job.create. Examples: backup-database, memory-create, integrity-missing-files.",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "backup-database",
+              "memory-create",
+              "memory-cleanup",
+              "person-cleanup",
+              "tag-cleanup",
+              "user-cleanup",
+              "integrity-missing-files",
+              "integrity-untracked-files",
+              "integrity-checksum-mismatch",
+              "integrity-missing-files-refresh",
+              "integrity-untracked-files-refresh",
+              "integrity-checksum-mismatch-refresh"
+            ],
+            "description": "Manual job name"
+          }
+        },
+        "required": [
+          "name"
+        ],
         "additionalProperties": false
       }
     }
@@ -177,6 +398,412 @@
           {
             "type": "text",
             "content": "Uses /api/server/about, /api/server/statistics, /api/server/storage and /api/server/ping with the x-api-key header."
+          }
+        ]
+      },
+      {
+        "id": "admin",
+        "title": "Queues & users",
+        "description": "Immich queues, manual jobs and user administration. Write tools require safe mode off and MCP allowWrite for MCP calls.",
+        "sources": [
+          {
+            "id": "queues",
+            "tool": "queues"
+          },
+          {
+            "id": "users",
+            "tool": "admin_users"
+          }
+        ],
+        "widgets": [
+          {
+            "type": "stats",
+            "title": "Operations",
+            "items": [
+              {
+                "label": "Queues",
+                "path": "total",
+                "source": "queues",
+                "format": "number"
+              },
+              {
+                "label": "Paused queues",
+                "path": "paused",
+                "source": "queues",
+                "format": "number"
+              },
+              {
+                "label": "Failed jobs",
+                "path": "failedJobs",
+                "source": "queues",
+                "format": "number"
+              },
+              {
+                "label": "Users",
+                "path": "total",
+                "source": "users",
+                "format": "number"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Queues",
+            "source": "queues",
+            "path": "queues",
+            "columns": [
+              {
+                "key": "name",
+                "label": "Queue"
+              },
+              {
+                "key": "isPaused",
+                "label": "Paused",
+                "format": "badge",
+                "toneMap": {
+                  "false": "ok",
+                  "true": "warn"
+                }
+              },
+              {
+                "key": "active",
+                "label": "Active",
+                "format": "number"
+              },
+              {
+                "key": "waiting",
+                "label": "Waiting",
+                "format": "number"
+              },
+              {
+                "key": "delayed",
+                "label": "Delayed",
+                "format": "number"
+              },
+              {
+                "key": "completed",
+                "label": "Completed",
+                "format": "number"
+              },
+              {
+                "key": "failed",
+                "label": "Failed",
+                "format": "number"
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Pause / resume queue",
+            "tool": "set_queue_paused",
+            "submitLabel": "Update queue",
+            "confirm": "Apply this pause/resume state to the Immich queue?",
+            "fields": [
+              {
+                "key": "name",
+                "label": "Queue",
+                "type": "select",
+                "required": true,
+                "options": [
+                  {
+                    "label": "thumbnailGeneration",
+                    "value": "thumbnailGeneration"
+                  },
+                  {
+                    "label": "metadataExtraction",
+                    "value": "metadataExtraction"
+                  },
+                  {
+                    "label": "videoConversion",
+                    "value": "videoConversion"
+                  },
+                  {
+                    "label": "faceDetection",
+                    "value": "faceDetection"
+                  },
+                  {
+                    "label": "facialRecognition",
+                    "value": "facialRecognition"
+                  },
+                  {
+                    "label": "smartSearch",
+                    "value": "smartSearch"
+                  },
+                  {
+                    "label": "duplicateDetection",
+                    "value": "duplicateDetection"
+                  },
+                  {
+                    "label": "backgroundTask",
+                    "value": "backgroundTask"
+                  },
+                  {
+                    "label": "storageTemplateMigration",
+                    "value": "storageTemplateMigration"
+                  },
+                  {
+                    "label": "migration",
+                    "value": "migration"
+                  },
+                  {
+                    "label": "search",
+                    "value": "search"
+                  },
+                  {
+                    "label": "sidecar",
+                    "value": "sidecar"
+                  },
+                  {
+                    "label": "library",
+                    "value": "library"
+                  },
+                  {
+                    "label": "notifications",
+                    "value": "notifications"
+                  },
+                  {
+                    "label": "backupDatabase",
+                    "value": "backupDatabase"
+                  },
+                  {
+                    "label": "ocr",
+                    "value": "ocr"
+                  },
+                  {
+                    "label": "workflow",
+                    "value": "workflow"
+                  },
+                  {
+                    "label": "integrityCheck",
+                    "value": "integrityCheck"
+                  },
+                  {
+                    "label": "editor",
+                    "value": "editor"
+                  }
+                ]
+              },
+              {
+                "key": "paused",
+                "label": "Paused",
+                "type": "boolean",
+                "default": true
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Run manual job",
+            "tool": "run_job",
+            "submitLabel": "Run job",
+            "confirm": "Run this Immich manual job now? Some cleanup jobs can modify data.",
+            "fields": [
+              {
+                "key": "name",
+                "label": "Job",
+                "type": "select",
+                "required": true,
+                "options": [
+                  {
+                    "label": "backup-database",
+                    "value": "backup-database"
+                  },
+                  {
+                    "label": "memory-create",
+                    "value": "memory-create"
+                  },
+                  {
+                    "label": "memory-cleanup",
+                    "value": "memory-cleanup"
+                  },
+                  {
+                    "label": "person-cleanup",
+                    "value": "person-cleanup"
+                  },
+                  {
+                    "label": "tag-cleanup",
+                    "value": "tag-cleanup"
+                  },
+                  {
+                    "label": "user-cleanup",
+                    "value": "user-cleanup"
+                  },
+                  {
+                    "label": "integrity-missing-files",
+                    "value": "integrity-missing-files"
+                  },
+                  {
+                    "label": "integrity-untracked-files",
+                    "value": "integrity-untracked-files"
+                  },
+                  {
+                    "label": "integrity-checksum-mismatch",
+                    "value": "integrity-checksum-mismatch"
+                  },
+                  {
+                    "label": "integrity-missing-files-refresh",
+                    "value": "integrity-missing-files-refresh"
+                  },
+                  {
+                    "label": "integrity-untracked-files-refresh",
+                    "value": "integrity-untracked-files-refresh"
+                  },
+                  {
+                    "label": "integrity-checksum-mismatch-refresh",
+                    "value": "integrity-checksum-mismatch-refresh"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Users",
+            "source": "users",
+            "path": "users",
+            "columns": [
+              {
+                "key": "email",
+                "label": "Email"
+              },
+              {
+                "key": "name",
+                "label": "Name"
+              },
+              {
+                "key": "isAdmin",
+                "label": "Admin",
+                "format": "badge",
+                "toneMap": {
+                  "true": "ok",
+                  "false": "idle"
+                }
+              },
+              {
+                "key": "status",
+                "label": "Status"
+              },
+              {
+                "key": "quotaUsageInBytes",
+                "label": "Used",
+                "format": "bytes"
+              },
+              {
+                "key": "quotaSizeInBytes",
+                "label": "Quota",
+                "format": "bytes"
+              },
+              {
+                "key": "createdAt",
+                "label": "Created",
+                "format": "datetime"
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Create user",
+            "tool": "create_user",
+            "submitLabel": "Create user",
+            "confirm": "Create this Immich user?",
+            "fields": [
+              {
+                "key": "email",
+                "label": "Email",
+                "type": "string",
+                "required": true,
+                "placeholder": "user@example.com"
+              },
+              {
+                "key": "name",
+                "label": "Name",
+                "type": "string",
+                "required": true,
+                "placeholder": "Display name"
+              },
+              {
+                "key": "password",
+                "label": "Password",
+                "type": "password",
+                "required": true
+              },
+              {
+                "key": "isAdmin",
+                "label": "Administrator",
+                "type": "boolean",
+                "default": false
+              },
+              {
+                "key": "shouldChangePassword",
+                "label": "Require password change",
+                "type": "boolean",
+                "default": false
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Update user",
+            "description": "Set the user id plus one or more fields to change. Leave a field empty to keep it unchanged.",
+            "tool": "update_user",
+            "submitLabel": "Update user",
+            "confirm": "Apply these changes to the Immich user?",
+            "fields": [
+              {
+                "key": "userId",
+                "label": "User id",
+                "type": "string",
+                "required": true,
+                "placeholder": "uuid from the table"
+              },
+              {
+                "key": "name",
+                "label": "New name",
+                "type": "string"
+              },
+              {
+                "key": "email",
+                "label": "New email",
+                "type": "string"
+              },
+              {
+                "key": "password",
+                "label": "New password",
+                "type": "password"
+              },
+              {
+                "key": "quotaSizeInBytes",
+                "label": "Quota (bytes)",
+                "type": "number"
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Delete user",
+            "description": "Destructive. Force deletes users that still own assets.",
+            "tool": "delete_user",
+            "submitLabel": "Delete user",
+            "confirm": "Delete this Immich user? This can remove their assets and cannot be undone.",
+            "fields": [
+              {
+                "key": "userId",
+                "label": "User id",
+                "type": "string",
+                "required": true,
+                "placeholder": "uuid from the table"
+              },
+              {
+                "key": "force",
+                "label": "Force",
+                "type": "boolean",
+                "default": false
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "content": "Write tools need an administrator API key with adminUser.*, queue.read/update and job.create permissions, and are hidden/denied when MCP safe mode is on."
           }
         ]
       }
