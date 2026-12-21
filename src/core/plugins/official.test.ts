@@ -16,15 +16,187 @@ const MIME: Record<string, string> = {
   '.md': 'text/markdown; charset=utf-8',
 };
 
+interface FakeJellyfinUser {
+  Id: string;
+  Name: string;
+  Policy: Record<string, unknown>;
+  LastLoginDate: string | null;
+  LastActivityDate: string | null;
+}
+
+interface FakeImmichUser {
+  id: string;
+  email: string;
+  name: string;
+  password?: string;
+  isAdmin: boolean;
+  status: string;
+  quotaSizeInBytes: number | null;
+  quotaUsageInBytes: number | null;
+  shouldChangePassword: boolean;
+  createdAt: string;
+  deletedAt: string | null;
+}
+
+interface FakeGarageBucket {
+  id: string;
+  created: string;
+  globalAliases: string[];
+  websiteAccess: boolean;
+  websiteConfig: { indexDocument?: string; errorDocument?: string } | null;
+  objects: number;
+  bytes: number;
+  quotas: { maxSize: number | null; maxObjects: number | null };
+  keys: unknown[];
+}
+
+interface FakeGarageKey {
+  accessKeyId: string;
+  name: string;
+  secretAccessKey: string;
+  expired: boolean;
+  created: string;
+  expiration: string | null;
+  permissions: { createBucket: boolean };
+  buckets: unknown[];
+}
+
 interface FakeServices {
   baseUrl: string;
-  state: { lastServiceCall: Record<string, unknown> | null; adminLoginBody: string };
+  state: {
+    lastServiceCall: Record<string, unknown> | null;
+    adminLoginBody: string;
+    jellyfinUsers: FakeJellyfinUser[];
+    jellyfinPasswordUserId: string | null;
+    jellyfinRefreshCount: number;
+    immichUsers: FakeImmichUser[];
+    immichQueues: Array<{ name: string; isPaused: boolean; statistics: Record<string, number> }>;
+    lastImmichJob: string | null;
+    garageBuckets: FakeGarageBucket[];
+    garageKeys: FakeGarageKey[];
+  };
   close: () => Promise<void>;
 }
 
 async function startFakeServices(): Promise<FakeServices> {
-  const state: FakeServices['state'] = { lastServiceCall: null, adminLoginBody: '' };
-  const server = http.createServer((req, res) => {
+  const state: FakeServices['state'] = {
+    lastServiceCall: null,
+    adminLoginBody: '',
+    jellyfinUsers: [
+      {
+        Id: 'jf-admin',
+        Name: 'mario',
+        Policy: { IsAdministrator: true, IsDisabled: false, AuthenticationProviderId: 'jellyfin', PasswordResetProviderId: 'jellyfin' },
+        LastLoginDate: '2026-12-20T10:00:00Z',
+        LastActivityDate: '2026-12-21T09:00:00Z',
+      },
+    ],
+    jellyfinPasswordUserId: null,
+    jellyfinRefreshCount: 0,
+    immichUsers: [
+      {
+        id: 'u1',
+        email: 'mario@example.test',
+        name: 'mario',
+        isAdmin: true,
+        status: 'active',
+        quotaSizeInBytes: null,
+        quotaUsageInBytes: null,
+        shouldChangePassword: false,
+        createdAt: '2026-01-01T00:00:00Z',
+        deletedAt: null,
+      },
+    ],
+    immichQueues: [
+      {
+        name: 'thumbnailGeneration',
+        isPaused: false,
+        statistics: { active: 1, completed: 5, failed: 2, delayed: 0, waiting: 3, paused: 0 },
+      },
+      {
+        name: 'metadataExtraction',
+        isPaused: true,
+        statistics: { active: 0, completed: 9, failed: 0, delayed: 0, waiting: 0, paused: 0 },
+      },
+    ],
+    lastImmichJob: null,
+    garageBuckets: [
+      {
+        id: 'bucket1',
+        created: '2026-01-01T00:00:00Z',
+        globalAliases: ['media', 'photos'],
+        websiteAccess: false,
+        websiteConfig: null,
+        objects: 120,
+        bytes: 4_000_000,
+        quotas: { maxSize: null, maxObjects: null },
+        keys: [
+          {
+            accessKeyId: 'GK123',
+            name: 'media-key',
+            permissions: { read: true, write: true, owner: true },
+            bucketLocalAliases: ['local-media'],
+          },
+        ],
+      },
+    ],
+    garageKeys: [
+      {
+        accessKeyId: 'GK123',
+        name: 'media-key',
+        secretAccessKey: 'never-return-me',
+        expired: false,
+        created: '2026-01-01T00:00:00Z',
+        expiration: null,
+        permissions: { createBucket: false },
+        buckets: [
+          {
+            id: 'bucket1',
+            globalAliases: ['media', 'photos'],
+            localAliases: ['local-media'],
+            permissions: { read: true, write: true, owner: true },
+          },
+        ],
+      },
+    ],
+  };
+  const readJson = (req: http.IncomingMessage): Promise<Record<string, any>> =>
+    new Promise((resolve) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk: Buffer) => chunks.push(chunk));
+      req.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        try {
+          resolve(text ? (JSON.parse(text) as Record<string, any>) : {});
+        } catch {
+          resolve({});
+        }
+      });
+    });
+  const bucketInfo = (bucket: FakeGarageBucket) => ({
+    id: bucket.id,
+    created: bucket.created,
+    globalAliases: bucket.globalAliases,
+    websiteAccess: bucket.websiteAccess,
+    websiteConfig: bucket.websiteConfig,
+    keys: bucket.keys,
+    objects: bucket.objects,
+    bytes: bucket.bytes,
+    unfinishedUploads: 0,
+    unfinishedMultipartUploads: 0,
+    unfinishedMultipartUploadParts: 0,
+    unfinishedMultipartUploadBytes: 0,
+    quotas: bucket.quotas,
+  });
+  const okEmpty = (res: http.ServerResponse): void => {
+    res.writeHead(200, { 'Content-Length': 0 });
+    res.end();
+  };
+  const noContent = (res: http.ServerResponse): void => {
+    res.writeHead(204, { 'Content-Length': 0 });
+    res.end();
+  };
+  const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const path = url.pathname;
     const json = (body: unknown, status = 200, headers: Record<string, string> = {}): void => {
@@ -202,6 +374,72 @@ async function startFakeServices(): Promise<FakeServices> {
       json([{ Name: 'Movies', CollectionType: 'movies', Locations: ['/media/movies'], ItemId: 'lib1' }]);
       return;
     }
+    if (path === '/jellyfin/Users' && req.method === 'GET') {
+      json(state.jellyfinUsers);
+      return;
+    }
+    if (path === '/jellyfin/Users/New' && req.method === 'POST') {
+      const body = await readJson(req);
+      const user: FakeJellyfinUser = {
+        Id: `jf-${state.jellyfinUsers.length + 1}-${Date.now()}`,
+        Name: String(body.Name),
+        Policy: {
+          IsAdministrator: false,
+          IsDisabled: false,
+          AuthenticationProviderId: 'jellyfin',
+          PasswordResetProviderId: 'jellyfin',
+        },
+        LastLoginDate: null,
+        LastActivityDate: null,
+      };
+      state.jellyfinUsers.push(user);
+      json(user);
+      return;
+    }
+    if (path === '/jellyfin/Users/Password' && req.method === 'POST') {
+      const body = await readJson(req);
+      state.jellyfinPasswordUserId = url.searchParams.get('userId');
+      if (!body.NewPw) {
+        json({ error: 'NewPw required' }, 400);
+        return;
+      }
+      noContent(res);
+      return;
+    }
+    const jellyfinPolicy = /^\/jellyfin\/Users\/([^/]+)\/Policy$/.exec(path);
+    if (jellyfinPolicy && req.method === 'POST') {
+      const id = decodeURIComponent(jellyfinPolicy[1]!);
+      const user = state.jellyfinUsers.find((u) => u.Id === id);
+      if (!user) {
+        json({ error: 'not found' }, 404);
+        return;
+      }
+      user.Policy = await readJson(req);
+      noContent(res);
+      return;
+    }
+    const jellyfinUser = /^\/jellyfin\/Users\/([^/]+)$/.exec(path);
+    if (jellyfinUser && req.method === 'GET') {
+      const id = decodeURIComponent(jellyfinUser[1]!);
+      const user = state.jellyfinUsers.find((u) => u.Id === id);
+      if (!user) {
+        json({ error: 'not found' }, 404);
+        return;
+      }
+      json(user);
+      return;
+    }
+    if (jellyfinUser && req.method === 'DELETE') {
+      const id = decodeURIComponent(jellyfinUser[1]!);
+      state.jellyfinUsers = state.jellyfinUsers.filter((u) => u.Id !== id);
+      noContent(res);
+      return;
+    }
+    if (path === '/jellyfin/Library/Refresh' && req.method === 'POST') {
+      state.jellyfinRefreshCount += 1;
+      noContent(res);
+      return;
+    }
 
     // Immich
     if (path === '/immich/api/server/about') {
@@ -229,6 +467,71 @@ async function startFakeServices(): Promise<FakeServices> {
     }
     if (path === '/immich/api/users') {
       json([{ id: 'u1', name: 'Mario', email: 'mario@example.test', isAdmin: true, status: 'active' }]);
+      return;
+    }
+    if (path === '/immich/api/admin/users' && req.method === 'GET') {
+      json(state.immichUsers);
+      return;
+    }
+    if (path === '/immich/api/admin/users' && req.method === 'POST') {
+      const body = await readJson(req);
+      const user: FakeImmichUser = {
+        id: `u${state.immichUsers.length + 1}`,
+        email: String(body.email),
+        name: String(body.name),
+        password: body.password ? String(body.password) : undefined,
+        isAdmin: body.isAdmin === true,
+        status: 'active',
+        quotaSizeInBytes: typeof body.quotaSizeInBytes === 'number' ? body.quotaSizeInBytes : null,
+        quotaUsageInBytes: 0,
+        shouldChangePassword: body.shouldChangePassword === true,
+        createdAt: '2026-12-21T10:00:00Z',
+        deletedAt: null,
+      };
+      state.immichUsers.push(user);
+      json(user);
+      return;
+    }
+    const immichUser = /^\/immich\/api\/admin\/users\/([^/]+)$/.exec(path);
+    if (immichUser && req.method === 'PUT') {
+      const id = decodeURIComponent(immichUser[1]!);
+      const user = state.immichUsers.find((u) => u.id === id);
+      if (!user) {
+        json({ error: 'not found' }, 404);
+        return;
+      }
+      Object.assign(user, await readJson(req), { id: user.id });
+      json(user);
+      return;
+    }
+    if (immichUser && req.method === 'DELETE') {
+      const id = decodeURIComponent(immichUser[1]!);
+      await readJson(req);
+      state.immichUsers = state.immichUsers.filter((u) => u.id !== id);
+      noContent(res);
+      return;
+    }
+    if (path === '/immich/api/queues' && req.method === 'GET') {
+      json(state.immichQueues);
+      return;
+    }
+    const immichQueue = /^\/immich\/api\/queues\/([^/]+)$/.exec(path);
+    if (immichQueue && req.method === 'PUT') {
+      const name = decodeURIComponent(immichQueue[1]!);
+      const queue = state.immichQueues.find((q) => q.name === name);
+      if (!queue) {
+        json({ error: 'queue not found' }, 404);
+        return;
+      }
+      const body = await readJson(req);
+      if (typeof body.isPaused === 'boolean') queue.isPaused = body.isPaused;
+      json(queue);
+      return;
+    }
+    if (path === '/immich/api/jobs' && req.method === 'POST') {
+      const body = await readJson(req);
+      state.lastImmichJob = String(body.name);
+      noContent(res);
       return;
     }
 
@@ -279,15 +582,121 @@ async function startFakeServices(): Promise<FakeServices> {
       return;
     }
     if (path === '/garage/v2/GetBucketInfo') {
-      json({
-        id: url.searchParams.get('id') ?? 'bucket1',
-        created: '2026-01-01T00:00:00Z',
-        globalAliases: ['media'],
-        localAliases: ['local-media'],
+      const id = url.searchParams.get('id');
+      const alias = url.searchParams.get('globalAlias');
+      const bucket = state.garageBuckets.find((b) => (id ? b.id === id : alias ? b.globalAliases.includes(alias) : false));
+      if (!bucket) {
+        json({ error: 'bucket not found' }, 404);
+        return;
+      }
+      json(bucketInfo(bucket));
+      return;
+    }
+    if (path === '/garage/v2/ListKeys' && req.method === 'GET') {
+      json(
+        state.garageKeys.map((k) => ({
+          id: k.accessKeyId,
+          name: k.name,
+          expired: k.expired,
+          created: k.created,
+          expiration: k.expiration,
+        })),
+      );
+      return;
+    }
+    if (path === '/garage/v2/GetKeyInfo' && req.method === 'GET') {
+      const key = state.garageKeys.find((k) => k.accessKeyId === url.searchParams.get('id'));
+      if (!key) {
+        json({ error: 'key not found' }, 404);
+        return;
+      }
+      json({ ...key, secretAccessKey: url.searchParams.get('showSecretKey') === 'true' ? key.secretAccessKey : null });
+      return;
+    }
+    if (path === '/garage/v2/CreateBucket' && req.method === 'POST') {
+      const body = await readJson(req);
+      const alias = typeof body.globalAlias === 'string' && body.globalAlias.trim() ? body.globalAlias.trim() : null;
+      if (alias && state.garageBuckets.some((b) => b.globalAliases.includes(alias))) {
+        json({ error: 'alias already exists' }, 409);
+        return;
+      }
+      const bucket: FakeGarageBucket = {
+        id: String(state.garageBuckets.length + 2).padStart(64, 'b'),
+        created: '2026-12-21T10:00:00Z',
+        globalAliases: alias ? [alias] : [],
         websiteAccess: false,
-        objects: 120,
-        bytes: 4_000_000,
-      });
+        websiteConfig: null,
+        objects: 0,
+        bytes: 0,
+        quotas: { maxSize: null, maxObjects: null },
+        keys: [],
+      };
+      state.garageBuckets.push(bucket);
+      json(bucketInfo(bucket));
+      return;
+    }
+    if (path === '/garage/v2/DeleteBucket' && req.method === 'POST') {
+      const id = url.searchParams.get('id') ?? '';
+      const bucket = state.garageBuckets.find((b) => b.id === id);
+      if (!bucket) {
+        json({ error: 'bucket not found' }, 404);
+        return;
+      }
+      if (bucket.objects > 0) {
+        json({ error: 'bucket is not empty' }, 400);
+        return;
+      }
+      state.garageBuckets = state.garageBuckets.filter((b) => b.id !== id);
+      okEmpty(res);
+      return;
+    }
+    if (path === '/garage/v2/CreateKey' && req.method === 'POST') {
+      const body = await readJson(req);
+      const key: FakeGarageKey = {
+        accessKeyId: `GKNEW${state.garageKeys.length + 1}`,
+        name: typeof body.name === 'string' && body.name ? body.name : 'API Key',
+        secretAccessKey: 'secret-once-only',
+        expired: false,
+        created: '2026-12-21T10:00:00Z',
+        expiration: null,
+        permissions: { createBucket: false },
+        buckets: [],
+      };
+      state.garageKeys.push(key);
+      json(key);
+      return;
+    }
+    if (path === '/garage/v2/DeleteKey' && req.method === 'POST') {
+      const id = url.searchParams.get('id') ?? '';
+      state.garageKeys = state.garageKeys.filter((k) => k.accessKeyId !== id);
+      okEmpty(res);
+      return;
+    }
+    if (path === '/garage/v2/UpdateBucket' && req.method === 'POST') {
+      const id = url.searchParams.get('id') ?? '';
+      const bucket = state.garageBuckets.find((b) => b.id === id);
+      if (!bucket) {
+        json({ error: 'bucket not found' }, 404);
+        return;
+      }
+      const body = await readJson(req);
+      if (body.websiteAccess && typeof body.websiteAccess === 'object') {
+        const enabled = body.websiteAccess.enabled === true;
+        bucket.websiteAccess = enabled;
+        bucket.websiteConfig = enabled
+          ? {
+              ...(body.websiteAccess.indexDocument ? { indexDocument: String(body.websiteAccess.indexDocument) } : {}),
+              ...(body.websiteAccess.errorDocument ? { errorDocument: String(body.websiteAccess.errorDocument) } : {}),
+            }
+          : null;
+      }
+      if (body.quotas && typeof body.quotas === 'object') {
+        bucket.quotas = {
+          maxSize: typeof body.quotas.maxSize === 'number' ? body.quotas.maxSize : null,
+          maxObjects: typeof body.quotas.maxObjects === 'number' ? body.quotas.maxObjects : null,
+        };
+      }
+      json(bucketInfo(bucket));
       return;
     }
 
@@ -398,7 +807,7 @@ test('all first-party plugins install from the registry and talk to their servic
       const installed = await service.install(entry.id, 'test');
       const record = installed.installed.find((p) => p.id === entry.id);
       assert.ok(record, `installed ${entry.id}`);
-      assert.equal(record.version, '1.0.0');
+      assert.equal(record.version, entry.version);
       if (entry.id === 'uptime-kuma' || entry.id === 'vaultwarden') {
         // URL fields have defaults and the vaultwarden admin token is optional.
         assert.equal(record.config.configured, true, `${entry.id} is configured out of the box`);
@@ -503,6 +912,45 @@ test('all first-party plugins install from the registry and talk to their servic
     assert.equal(jfOverview.sessions[0]?.item, 'Arrival');
     assert.equal(jfOverview.libraries[0]?.name, 'Movies');
 
+    const jfUsers0 = (await service.callTool('jellyfin', 'users', {})) as {
+      total: number;
+      users: Array<{ id: string; name: string; isAdmin: boolean; isDisabled: boolean }>;
+    };
+    assert.equal(jfUsers0.total, 1);
+    assert.equal(jfUsers0.users[0]?.name, 'mario');
+    assert.equal(jfUsers0.users[0]?.isAdmin, true);
+    const createdJf = (await service.callTool('jellyfin', 'create_user', {
+      name: 'newuser',
+      password: 'pw1',
+      isAdmin: true,
+    })) as { user: { id: string; name: string; isAdmin: boolean; isDisabled: boolean } };
+    assert.equal(createdJf.user.name, 'newuser');
+    assert.equal(createdJf.user.isAdmin, true);
+    assert.equal(createdJf.user.isDisabled, false);
+    assert.equal((await service.callTool('jellyfin', 'users', {}).then((r) => (r as { total: number }).total)), 2);
+    const jfPassword = (await service.callTool('jellyfin', 'set_password', {
+      username: 'newuser',
+      newPassword: 'pw2',
+    })) as { ok: boolean; userId: string };
+    assert.equal(jfPassword.ok, true);
+    assert.equal(jfPassword.userId, createdJf.user.id);
+    assert.equal(fake.state.jellyfinPasswordUserId, createdJf.user.id);
+    const jfDisabled = (await service.callTool('jellyfin', 'set_user_enabled', {
+      userId: createdJf.user.id,
+      enabled: false,
+    })) as { ok: boolean; user: { isDisabled: boolean } };
+    assert.equal(jfDisabled.ok, true);
+    assert.equal(jfDisabled.user.isDisabled, true);
+    const jfDeleted = (await service.callTool('jellyfin', 'delete_user', { userId: createdJf.user.id })) as {
+      ok: boolean;
+      deleted: boolean;
+    };
+    assert.equal(jfDeleted.deleted, true);
+    assert.equal((await service.callTool('jellyfin', 'users', {}).then((r) => (r as { total: number }).total)), 1);
+    assert.deepEqual(await service.callTool('jellyfin', 'refresh_library', {}), { ok: true, started: true });
+    assert.equal(fake.state.jellyfinRefreshCount, 1);
+    await assert.rejects(() => service.callTool('jellyfin', 'create_user', {}), /name is required/);
+
     // --- Immich
     const im = await service.setConfig('immich', { url: `${fake.baseUrl}/immich`, apiKey: 'im-key' }, 'test');
     assert.equal(im.installed.find((p) => p.id === 'immich')?.health?.state, 'ok');
@@ -515,6 +963,59 @@ test('all first-party plugins install from the registry and talk to their servic
     assert.equal(imOverview.summary.diskUsageRatio, 0.46);
     assert.equal(imOverview.users[0]?.name, 'mario');
     assert.equal(((await service.callTool('immich', 'users', {})) as { total: number }).total, 1);
+
+    const imAdmin0 = (await service.callTool('immich', 'admin_users', {})) as {
+      total: number;
+      users: Array<{ id: string; email: string; name: string; isAdmin: boolean }>;
+    };
+    assert.equal(imAdmin0.total, 1);
+    assert.equal(imAdmin0.users[0]?.email, 'mario@example.test');
+    const createdIm = (await service.callTool('immich', 'create_user', {
+      email: 'new@example.test',
+      password: 'pw1',
+      name: 'New User',
+      quotaSizeInBytes: 1024,
+    })) as { user: { id: string; email: string; name: string; isAdmin: boolean; status: string } };
+    assert.equal(createdIm.user.email, 'new@example.test');
+    assert.equal(createdIm.user.isAdmin, false);
+    assert.equal(createdIm.user.status, 'active');
+    const updatedIm = (await service.callTool('immich', 'update_user', {
+      userId: createdIm.user.id,
+      name: 'Updated User',
+      isAdmin: true,
+    })) as { user: { name: string; isAdmin: boolean } };
+    assert.equal(updatedIm.user.name, 'Updated User');
+    assert.equal(updatedIm.user.isAdmin, true);
+    const imQueues0 = (await service.callTool('immich', 'queues', {})) as {
+      total: number;
+      paused: number;
+      failedJobs: number;
+      queues: Array<{ name: string; isPaused: boolean; failed: number }>;
+    };
+    assert.equal(imQueues0.total, 2);
+    assert.equal(imQueues0.paused, 1);
+    assert.equal(imQueues0.failedJobs, 2);
+    assert.equal(imQueues0.queues.find((q) => q.name === 'thumbnailGeneration')?.isPaused, false);
+    const pausedQueue = (await service.callTool('immich', 'set_queue_paused', {
+      name: 'thumbnailGeneration',
+      paused: true,
+    })) as { ok: boolean; queue: { name: string; isPaused: boolean } };
+    assert.equal(pausedQueue.ok, true);
+    assert.equal(pausedQueue.queue.isPaused, true);
+    assert.deepEqual(await service.callTool('immich', 'run_job', { name: 'backup-database' }), {
+      ok: true,
+      started: true,
+      job: 'backup-database',
+    });
+    assert.equal(fake.state.lastImmichJob, 'backup-database');
+    const deletedIm = (await service.callTool('immich', 'delete_user', {
+      userId: createdIm.user.id,
+      force: true,
+    })) as { ok: boolean; deleted: boolean };
+    assert.equal(deletedIm.deleted, true);
+    assert.equal(((await service.callTool('immich', 'admin_users', {})) as { total: number }).total, 1);
+    await assert.rejects(() => service.callTool('immich', 'create_user', { email: 'bad', password: 'x', name: 'X' }), /does not match/);
+    await assert.rejects(() => service.callTool('immich', 'run_job', { name: 'nope' }), /must be one of/);
 
     // --- Garage
     const ga = await service.setConfig('garage', { url: `${fake.baseUrl}/garage`, adminToken: 'garage-token' }, 'test');
@@ -534,6 +1035,55 @@ test('all first-party plugins install from the registry and talk to their servic
     };
     assert.equal(bucketInfo.bucket.objects, 120);
     await assert.rejects(() => service.callTool('garage', 'bucket_info', {}), /exactly one/);
+    const gaKeys = (await service.callTool('garage', 'keys', {})) as {
+      total: number;
+      keys: Array<{ id: string; name: string }>;
+    };
+    assert.equal(gaKeys.total, 1);
+    assert.equal(gaKeys.keys[0]?.name, 'media-key');
+    const gaKeyInfo = (await service.callTool('garage', 'key_info', { accessKeyId: 'GK123' })) as {
+      key: { accessKeyId: string; secretAccessKey?: string; buckets: Array<{ id: string }> };
+    };
+    assert.equal(gaKeyInfo.key.accessKeyId, 'GK123');
+    assert.equal(gaKeyInfo.key.secretAccessKey, undefined);
+    assert.equal(gaKeyInfo.key.buckets[0]?.id, 'bucket1');
+    const createdBucket = (await service.callTool('garage', 'create_bucket', { globalAlias: 'new-bucket' })) as {
+      bucket: { id: string; globalAliases: string[] };
+    };
+    assert.deepEqual(createdBucket.bucket.globalAliases, ['new-bucket']);
+    const website = (await service.callTool('garage', 'update_bucket_website', {
+      bucket: 'new-bucket',
+      enabled: true,
+      indexDocument: 'index.html',
+    })) as { bucket: { websiteAccess: boolean; websiteConfig: { indexDocument: string } | null } };
+    assert.equal(website.bucket.websiteAccess, true);
+    assert.equal(website.bucket.websiteConfig?.indexDocument, 'index.html');
+    const quota = (await service.callTool('garage', 'update_bucket_quota', {
+      bucket: 'new-bucket',
+      maxSizeBytes: 123456,
+    })) as { bucket: { quotas: { maxSize: number | null; maxObjects: number | null } } };
+    assert.equal(quota.bucket.quotas.maxSize, 123456);
+    assert.equal(quota.bucket.quotas.maxObjects, null);
+    await assert.rejects(() => service.callTool('garage', 'delete_bucket', { bucket: 'media' }), /HTTP 400/);
+    const deletedBucket = (await service.callTool('garage', 'delete_bucket', { bucket: 'new-bucket' })) as {
+      ok: boolean;
+      deleted: boolean;
+    };
+    assert.equal(deletedBucket.deleted, true);
+    const createdKey = (await service.callTool('garage', 'create_key', { name: 'ci-key' })) as {
+      key: { accessKeyId: string; name: string; secretAccessKey: string };
+    };
+    assert.equal(createdKey.key.name, 'ci-key');
+    assert.equal(createdKey.key.secretAccessKey, 'secret-once-only');
+    const deletedKey = (await service.callTool('garage', 'delete_key', {
+      accessKeyId: createdKey.key.accessKeyId,
+    })) as { ok: boolean; deleted: boolean };
+    assert.equal(deletedKey.deleted, true);
+    assert.equal(((await service.callTool('garage', 'keys', {})) as { total: number }).total, 1);
+    await assert.rejects(
+      () => service.callTool('garage', 'update_bucket_quota', { bucket: 'media' }),
+      /at least one of maxSizeBytes or maxObjects/,
+    );
 
     // --- Vaultwarden
     const vw = await service.setConfig('vaultwarden', { url: `${fake.baseUrl}/vaultwarden`, adminToken: 'vw-admin' }, 'test');
@@ -567,7 +1117,28 @@ test('all first-party plugins install from the registry and talk to their servic
     assert.ok(mcpNames.includes('plugin_immich_overview'));
     assert.ok(mcpNames.includes('plugin_garage_buckets'));
     assert.ok(mcpNames.includes('plugin_vaultwarden_users'));
-    assert.equal(service.mcpTools().filter((tool) => tool.write).map((tool) => tool.name).join(','), 'plugin_home_assistant_call_service');
+    assert.deepEqual(
+      service.mcpTools().filter((tool) => tool.write).map((tool) => tool.name).sort(),
+      [
+        'plugin_garage_create_bucket',
+        'plugin_garage_create_key',
+        'plugin_garage_delete_bucket',
+        'plugin_garage_delete_key',
+        'plugin_garage_update_bucket_quota',
+        'plugin_garage_update_bucket_website',
+        'plugin_home_assistant_call_service',
+        'plugin_immich_create_user',
+        'plugin_immich_delete_user',
+        'plugin_immich_run_job',
+        'plugin_immich_set_queue_paused',
+        'plugin_immich_update_user',
+        'plugin_jellyfin_create_user',
+        'plugin_jellyfin_delete_user',
+        'plugin_jellyfin_refresh_library',
+        'plugin_jellyfin_set_password',
+        'plugin_jellyfin_set_user_enabled',
+      ].sort(),
+    );
   } finally {
     await fake.close();
     rmSync(dataDir, { recursive: true, force: true });
