@@ -5,6 +5,7 @@ import type { AuthService } from '../core/auth.js';
 import type { ConsoleHub } from '../core/console.js';
 import type { NpmService } from '../core/npm.js';
 import type { PluginService } from '../core/plugins/service.js';
+import type { McpAccessControl } from '../core/mcp-access.js';
 import { errorMessage } from '../core/errors.js';
 import { sendJson } from '../http/respond.js';
 import { createMcpTools, type McpCallContext, type McpToolRegistry } from './tools.js';
@@ -17,11 +18,13 @@ const SERVER_INSTRUCTIONS =
   'unidash MCP server: Proxmox VE, Proxmox Backup Server and SSH hosts unified inventory, backup coverage, findings, tasks, actions, jobs, NPM and PBS administration, plugins, plus exec and console tickets for the PVE node and containers. ' +
   'Installed plugins extend this server with dynamic tools named plugin_<plugin_id>_<tool>; use plugins_list, plugin_install, plugin_uninstall, plugin_config and plugin_config_set to manage plugins from MCP. ' +
   'Read tools are always available. State-changing tools (action_create/action_confirm, job_create/job_confirm, task_stop, npm_*, pbs_s3_*, plugin_install, plugin_uninstall, plugin_config_set, console_ticket, exec, and write plugin tools) require allowWrite on the server and are audited with actor "mcp". ' +
+  'The dashboard also has an MCP safe mode switch: when it is on, every write tool is hidden and denied even if allowWrite is configured. ' +
   'Actions and jobs are two-step: create returns a dry-run preview and a one-time confirmToken; confirm executes it. Never confirm a destructive action without reviewing its dry-run.';
 
 export interface McpHandlerDeps {
   ctx: AppContext;
   plugins: PluginService;
+  mcpAccess: McpAccessControl;
   npm: NpmService;
   consoleHub: ConsoleHub;
   auth: AuthService;
@@ -100,7 +103,7 @@ function serializeResult(value: unknown): string {
 }
 
 export function createMcpHandler(deps: McpHandlerDeps): McpHandler {
-  const { ctx, auth } = deps;
+  const { ctx, auth, mcpAccess } = deps;
   const registry: McpToolRegistry = createMcpTools(deps);
 
   async function executeRequest(
@@ -124,7 +127,11 @@ export function createMcpHandler(deps: McpHandlerDeps): McpHandler {
           protocolVersion,
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'unidash', version: '0.4.0' },
-          instructions: SERVER_INSTRUCTIONS,
+          instructions: `${SERVER_INSTRUCTIONS} Current MCP safe mode: ${
+            mcpAccess.state().safeMode
+              ? 'ON (read-only; all write tools are hidden and denied)'
+              : 'off'
+          }.`,
         });
       }
       case 'ping':
