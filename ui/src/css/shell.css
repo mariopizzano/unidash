@@ -1,0 +1,1785 @@
+/* unidash UI - shell layer.
+   Splash, login, app frame (header / tree / tabs / taskbar / statusbar), toast + shell responsiveness.
+   Dark-first modern dashboard built on the tokens in base.css (dark cards, hairline borders,
+   violet accent, pill controls). Light theme + all colours come from tokens only.
+   Shared primitives (.pmx-input, .pmx-btn, .pmx-field, .pmx-alert, .pmx-badge,
+   .pmx-kv, .pmx-muted, .pmx-toolbar-spacer ...) live in components.css. */
+
+/* ==========================================================================
+   1. Splash
+   ========================================================================== */
+
+.pmx-splash {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding:
+    calc(24px + env(safe-area-inset-top, 0px))
+    calc(20px + env(safe-area-inset-right, 0px))
+    calc(24px + env(safe-area-inset-bottom, 0px))
+    calc(20px + env(safe-area-inset-left, 0px));
+}
+
+.pmx-splash-card {
+  width: min(360px, 100%);
+  padding: 32px 28px 28px;
+  text-align: center;
+  border: 1px solid var(--ui-glass-border);
+  border-radius: var(--ui-radius-xl);
+  background-color: var(--ui-surface-strong);
+  background-image: var(--ui-panel-sheen);
+  box-shadow: var(--ui-shadow-lg), var(--ui-shadow-inset);
+  -webkit-backdrop-filter: blur(var(--ui-blur-strong)) saturate(1.2);
+  backdrop-filter: blur(var(--ui-blur-strong)) saturate(1.2);
+  animation: ui-view-in var(--ui-base) var(--ui-ease) both;
+}
+
+.pmx-splash-card h1 {
+  margin: 0 0 8px;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  color: var(--ui-text);
+}
+
+.pmx-splash-card p {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--ui-text-2);
+}
+
+.pmx-splash-card .pmx-alert {
+  margin: 14px 0 0;
+  text-align: left;
+}
+
+.pmx-splash-card .pmx-btn {
+  margin-top: 12px;
+}
+
+/* ==========================================================================
+   2. Login
+   ========================================================================== */
+
+.pmx-login {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding:
+    calc(64px + env(safe-area-inset-top, 0px))
+    calc(20px + env(safe-area-inset-right, 0px))
+    calc(28px + env(safe-area-inset-bottom, 0px))
+    calc(20px + env(safe-area-inset-left, 0px));
+}
+
+/* Soft violet halo behind the login card. */
+.pmx-login::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ui-login-glow);
+  pointer-events: none;
+}
+
+.pmx-login > * {
+  position: relative;
+  z-index: 1;
+}
+
+.pmx-login-top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(44px + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ui-text-3);
+  background: transparent;
+}
+
+.pmx-login-card {
+  width: 392px;
+  max-width: 100%;
+  padding: 28px 26px 24px;
+  border: 1px solid var(--ui-glass-border);
+  border-radius: var(--ui-radius-xl);
+  background-color: var(--ui-surface-strong);
+  background-image: var(--ui-panel-sheen);
+  box-shadow: var(--ui-shadow-lg), var(--ui-shadow-inset);
+  -webkit-backdrop-filter: blur(var(--ui-blur-strong)) saturate(1.2);
+  backdrop-filter: blur(var(--ui-blur-strong)) saturate(1.2);
+  animation: ui-view-in var(--ui-base) var(--ui-ease) both;
+}
+
+.pmx-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--ui-divider);
+}
+
+.pmx-login-brand > div {
+  min-width: 0;
+}
+
+.pmx-login-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-brand-gradient);
+  color: var(--ui-on-accent);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  box-shadow: var(--ui-brand-glow);
+}
+
+.pmx-login-brand h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--ui-text);
+}
+
+.pmx-login-brand p {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ui-text-3);
+}
+
+/* Layout-only helpers for the shared form primitives rendered inside the login card. */
+.pmx-login-card .pmx-alert {
+  margin: 0 0 12px;
+}
+
+.pmx-login-card .pmx-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.pmx-login-card .pmx-login-submit {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 6px;
+  border-radius: var(--ui-radius-pill);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pmx-login-note {
+  margin: 14px 0 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ui-text-3);
+}
+
+.pmx-login-foot {
+  margin-top: 18px;
+  padding: 0 8px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ui-text-3);
+}
+
+/* ==========================================================================
+   3. App frame
+   ========================================================================== */
+
+.pmx-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ---------- header (fixed 40px tall: mobile tree/backdrop offsets depend on it) ---------- */
+
+.pmx-header {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  height: var(--ui-header-height, 40px);
+  min-width: 0;
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+  background: var(--ui-header-bg);
+  color: var(--ui-header-fg);
+  border-bottom: 1px solid var(--ui-header-border);
+  box-shadow: var(--ui-shadow-header);
+  -webkit-backdrop-filter: blur(var(--ui-blur)) saturate(1.25);
+  backdrop-filter: blur(var(--ui-blur)) saturate(1.25);
+}
+
+.pmx-nav-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid var(--ui-header-btn-border);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-header-btn-bg);
+  color: var(--ui-header-fg);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+  transition:
+    background-color var(--ui-fast) var(--ui-ease),
+    border-color var(--ui-fast) var(--ui-ease),
+    color var(--ui-fast) var(--ui-ease),
+    box-shadow var(--ui-fast) var(--ui-ease);
+}
+
+.pmx-nav-toggle:hover {
+  background: var(--ui-header-btn-bg-hover);
+  border-color: var(--ui-border-strong);
+  color: var(--ui-accent-strong);
+}
+
+.pmx-nav-toggle:focus-visible {
+  outline: none;
+  border-color: var(--ui-accent-border);
+  box-shadow: var(--ui-focus);
+}
+
+.pmx-brand {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pmx-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--ui-brand-gradient);
+  color: var(--ui-on-accent);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: var(--ui-brand-glow);
+}
+
+.pmx-brand-name {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--ui-header-fg);
+}
+
+.pmx-header-sep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-border);
+}
+
+.pmx-header-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ui-text-2);
+}
+
+.pmx-header-spacer {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.pmx-header-status {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--ui-header-btn-border);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-header-btn-bg);
+  color: var(--ui-header-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.pmx-header-time {
+  padding-left: 6px;
+  border-left: 1px solid var(--ui-divider);
+  font-family: var(--ui-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-header-muted);
+  line-height: 1.4;
+}
+
+.pmx-header-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-header-btn-border);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-header-btn-bg);
+  color: var(--ui-header-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  transition:
+    background-color var(--ui-fast) var(--ui-ease),
+    border-color var(--ui-fast) var(--ui-ease),
+    color var(--ui-fast) var(--ui-ease),
+    box-shadow var(--ui-fast) var(--ui-ease),
+    transform var(--ui-fast) var(--ui-ease);
+}
+
+.pmx-header-btn:hover:not(:disabled):not(:focus-visible) {
+  background: var(--ui-header-btn-bg-hover);
+  border-color: var(--ui-border-strong);
+  color: var(--ui-accent-strong);
+  box-shadow: var(--ui-shadow-sm);
+}
+
+.pmx-header-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.pmx-header-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.pmx-header-btn:focus-visible {
+  outline: none;
+  border-color: var(--ui-accent-border);
+  box-shadow: var(--ui-focus);
+}
+
+.pmx-header-user {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ui-header-muted);
+}
+
+/* ---------- theme toggle (icon square inside the header) ---------- */
+
+.pmx-header-btn.pmx-theme-toggle,
+.pmx-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  gap: 0;
+  border: 1px solid var(--ui-header-btn-border);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-header-btn-bg);
+  color: var(--ui-header-fg);
+  line-height: 0;
+  cursor: pointer;
+  box-shadow: none;
+  transition:
+    background-color var(--ui-fast) var(--ui-ease),
+    border-color var(--ui-fast) var(--ui-ease),
+    color var(--ui-fast) var(--ui-ease),
+    box-shadow var(--ui-fast) var(--ui-ease),
+    transform var(--ui-fast) var(--ui-ease);
+}
+
+.pmx-header-btn.pmx-theme-toggle:hover:not(:disabled):not(:focus-visible),
+.pmx-theme-toggle:hover:not(:disabled):not(:focus-visible) {
+  background: var(--ui-header-btn-bg-hover);
+  border-color: var(--ui-border-strong);
+  color: var(--ui-accent-strong);
+  box-shadow: var(--ui-shadow-sm);
+}
+
+.pmx-header-btn.pmx-theme-toggle:active:not(:disabled),
+.pmx-theme-toggle:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.pmx-header-btn.pmx-theme-toggle:focus-visible,
+.pmx-theme-toggle:focus-visible {
+  outline: none;
+  border-color: var(--ui-accent-border);
+  box-shadow: var(--ui-focus);
+}
+
+.pmx-theme-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  line-height: 0;
+  pointer-events: none;
+}
+
+/* Light theme offers dark: show moon, hide sun. Dark theme offers light: show sun, hide moon. */
+.pmx-theme-icon-sun {
+  display: none;
+}
+
+.pmx-theme-icon-moon {
+  display: inline-flex;
+}
+
+html[data-ui-theme="dark"] .pmx-theme-icon-sun {
+  display: inline-flex;
+}
+
+html[data-ui-theme="dark"] .pmx-theme-icon-moon {
+  display: none;
+}
+
+/* ---------- main split ---------- */
+
+.pmx-main {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   4. Resource tree
+   ========================================================================== */
+
+.pmx-tree {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 258px;
+  min-height: 0;
+  background: var(--ui-tree-bg);
+  border-right: 1px solid var(--ui-border);
+  box-shadow: none;
+}
+
+.pmx-tree-search {
+  flex: none;
+  padding: 12px 12px 10px;
+  border-bottom: 1px solid var(--ui-divider);
+}
+
+.pmx-tree-search .pmx-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--ui-radius-pill);
+}
+
+.pmx-tree-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 10px 20px;
+  overscroll-behavior: contain;
+}
+
+.pmx-tree-root {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid var(--ui-glass-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface-soft);
+  color: var(--ui-text);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.pmx-tree-root strong {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pmx-tree-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--ui-accent-strong);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.pmx-tree-children {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 0 5px 22px;
+}
+
+.pmx-tree-dc-links {
+  padding: 3px 0 5px 0;
+}
+
+.pmx-tree-node {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--ui-divider);
+}
+
+.pmx-tree-body > .pmx-tree-node:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.pmx-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pmx-tree-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: transparent;
+  color: var(--ui-text-3);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--ui-fast) var(--ui-ease),
+    color var(--ui-fast) var(--ui-ease),
+    box-shadow var(--ui-fast) var(--ui-ease);
+}
+
+.pmx-tree-caret:hover {
+  background: var(--ui-overlay-hover);
+  color: var(--ui-text);
+}
+
+.pmx-tree-caret:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus);
+}
+
+.pmx-tree-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
+  color: var(--ui-text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--ui-fast) var(--ui-ease),
+    color var(--ui-fast) var(--ui-ease),
+    box-shadow var(--ui-fast) var(--ui-ease);
+}
+
+.pmx-tree-item:hover {
+  background: var(--ui-overlay-hover);
+  color: var(--ui-text);
+}
+
+.pmx-tree-node-btn {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  font-weight: 700;
+  color: var(--ui-text);
+}
+
+.pmx-tree-node-btn:hover {
+  color: var(--ui-text);
+}
+
+.pmx-tree-item.is-active,
+.pmx-tree-item.is-active:hover:not(:focus-visible) {
+  background: var(--ui-accent-soft-2);
+  color: var(--ui-accent-strong);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--ui-accent-border);
+}
+
+.pmx-tree-item:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: none;
+  box-shadow: var(--ui-focus);
+}
+
+.pmx-tree-node-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: inherit;
+}
+
+.pmx-tree-node-type {
+  flex: none;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ui-text-3);
+}
+
+.pmx-tree-leaf {
+  min-height: 29px;
+  padding: 5px 9px;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ui-text-2);
+}
+
+.pmx-tree-kind {
+  flex: none;
+  min-width: 28px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ui-blue-ink);
+}
+
+.pmx-tree-vmid {
+  flex: none;
+  width: 30px;
+  text-align: right;
+  font-family: var(--ui-font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-3);
+}
+
+.pmx-tree-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pmx-tree-link {
+  min-height: 28px;
+  padding: 5px 9px 5px 14px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ui-text-2);
+}
+
+.pmx-tree-empty {
+  display: block;
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ui-text-3);
+}
+
+.pmx-tree-backdrop {
+  display: none;
+}
+
+/* ==========================================================================
+   5. Workspace + tabs
+   ========================================================================== */
+
+.pmx-workspace {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pmx-tabs {
+  display: flex;
+  align-items: center;
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-height: 46px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  background: var(--ui-tabs-bg);
+  border-bottom: 1px solid var(--ui-border);
+  scrollbar-width: none;
+  -webkit-backdrop-filter: blur(var(--ui-blur-soft));
+  backdrop-filter: blur(var(--ui-blur-soft));
+  scroll-behavior: smooth;
+}
+
+.pmx-tabs::-webkit-scrollbar {
+  height: 0;
+  width: 0;
+}
+
+.pmx-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  max-width: 240px;
+  min-width: 0;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-tab-bg);
+  color: var(--ui-text-2);
+  transition:
+    background-color var(--ui-fast) var(--ui-ease),
+    border-color var(--ui-fast) var(--ui-ease),
+    color var(--ui-fast) var(--ui-ease),
+    box-shadow var(--ui-fast) var(--ui-ease);
+}
+
+.pmx-tab:hover {
+  background: var(--ui-tab-hover);
+  color: var(--ui-text);
+}
+
+.pmx-tab.is-active,
+.pmx-tab.is-active:hover {
+  background: var(--ui-tab-active);
+  border-color: var(--ui-accent-border);
+  color: var(--ui-text);
+  box-shadow: 0 0 0 1px var(--ui-accent-soft), var(--ui-shadow-sm);
+}
+
+/* Active state is the violet-bordered pill itself; no underline needed. */
+.pmx-tab.is-active::after {
+  content: none;
+}
+
+.pmx-tab-label {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 4px 0 13px;
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 28px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color var(--ui-fast) var(--ui-ease);
+}
+
+.pmx-tab-label:last-child {
+  padding-right: 13px;
+}
+
+.pmx-tab-label:hover {
+  color: var(--ui-text);
+}
+
+.pmx-tab.is-active .pmx-tab-label {
+  color: var(--ui-text);
+  font-weight: 700;
+}
+
+.pmx-tab-label:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus);
+}
+
+.pmx-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0 6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: transparent;
+  color: var(--ui-text-3);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--ui-fast) var(--ui-ease),
+    color var(--ui-fast) var(--ui-ease),
+    box-shadow var(--ui-fast) var(--ui-ease);
+}
+
+.pmx-tab-close:hover {
+  background: var(--ui-danger-bg);
+  color: var(--ui-danger-ink);
+}
+
+.pmx-tab-close:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus);
+}
+
+.pmx-tab-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 18px 22px;
+  overscroll-behavior: contain;
+}
+
+/* ==========================================================================
+   6. Taskbar (bottom task viewer)
+   ========================================================================== */
+
+.pmx-taskbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-width: 0;
+  background: var(--ui-taskbar-bg);
+  border-top: 1px solid var(--ui-border);
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(var(--ui-blur-soft)) saturate(1.2);
+  backdrop-filter: blur(var(--ui-blur-soft)) saturate(1.2);
+}
+
+.pmx-taskbar-head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  height: 34px;
+  min-width: 0;
+  padding: 0 12px;
+  background: var(--ui-taskbar-head-bg);
+  border-bottom: 1px solid var(--ui-divider);
+  color: var(--ui-text-2);
+  font-size: 11.5px;
+}
+
+.pmx-taskbar.is-collapsed .pmx-taskbar-head {
+  border-bottom-color: transparent;
+}
+
+.pmx-taskbar-head strong {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ui-text-3);
+  white-space: nowrap;
+}
+
+.pmx-taskbar-head > .pmx-badge {
+  flex: none;
+}
+
+.pmx-taskbar-head > .pmx-toolbar-spacer {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.pmx-taskbar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid var(--ui-header-btn-border);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-header-btn-bg);
+  color: var(--ui-text-2);
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--ui-fast) var(--ui-ease),
+    border-color var(--ui-fast) var(--ui-ease),
+    color var(--ui-fast) var(--ui-ease),
+    box-shadow var(--ui-fast) var(--ui-ease);
+}
+
+.pmx-taskbar-toggle:hover {
+  background: var(--ui-header-btn-bg-hover);
+  border-color: var(--ui-accent-border);
+  color: var(--ui-accent-strong);
+}
+
+.pmx-taskbar-toggle:focus-visible {
+  outline: none;
+  border-color: var(--ui-accent-border);
+  box-shadow: var(--ui-focus);
+}
+
+.pmx-taskbar-latest {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ui-text-2);
+}
+
+.pmx-taskbar-latest .dot {
+  flex: none;
+}
+
+.pmx-taskbar-count {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.pmx-taskbar-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  height: 190px;
+  min-height: 0;
+}
+
+.pmx-taskbar-list {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px;
+  background: var(--ui-taskbar-list-bg);
+  border-right: 1px solid var(--ui-border);
+  overscroll-behavior: contain;
+}
+
+.pmx-taskbar-empty {
+  margin: 0;
+  padding: 16px 10px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.pmx-task-row {
+  display: grid;
+  grid-template-columns: 14px 132px 70px minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ui-text);
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--ui-fast) var(--ui-ease),
+    box-shadow var(--ui-fast) var(--ui-ease),
+    color var(--ui-fast) var(--ui-ease);
+}
+
+.pmx-task-row + .pmx-task-row {
+  margin-top: 1px;
+}
+
+.pmx-task-row:hover:not(:focus-visible) {
+  background: var(--ui-row-hover);
+}
+
+.pmx-task-row.is-selected,
+.pmx-task-row.is-selected:hover:not(:focus-visible) {
+  background: var(--ui-accent-soft-2);
+  box-shadow: inset 0 0 0 1px var(--ui-accent-border);
+  color: var(--ui-text);
+}
+
+.pmx-task-row:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: none;
+  box-shadow: var(--ui-focus);
+}
+
+.pmx-task-row > .dot {
+  flex: none;
+}
+
+.pmx-task-time {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-2);
+}
+
+.pmx-task-source {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ui-blue-ink);
+}
+
+.pmx-task-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ui-text);
+}
+
+.pmx-task-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: lowercase;
+  color: var(--ui-text-2);
+}
+
+.pmx-taskbar-detail {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ui-text-2);
+  overscroll-behavior: contain;
+}
+
+.pmx-task-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.pmx-task-detail-head > div:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pmx-task-detail-head strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+}
+
+.pmx-task-upid {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.pmx-task-summary {
+  margin: 4px 0 6px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ui-text-2);
+  overflow-wrap: anywhere;
+}
+
+.pmx-log {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  max-height: 110px;
+  overflow: auto;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-log-bg);
+  color: var(--ui-log-fg);
+  font-family: var(--ui-font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  tab-size: 2;
+  overscroll-behavior: contain;
+}
+
+.pmx-task-meta {
+  margin-top: 6px;
+}
+
+.pmx-task-meta .pmx-kv {
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 3px 10px;
+  font-size: 11px;
+}
+
+.pmx-task-meta .pmx-kv dt {
+  color: var(--ui-text-2);
+  font-weight: 600;
+}
+
+.pmx-task-meta .pmx-kv dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pmx-task-detail-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ==========================================================================
+   7. Statusbar
+   ========================================================================== */
+
+.pmx-statusbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 10px;
+  height: calc(24px + env(safe-area-inset-bottom, 0px));
+  padding:
+    0
+    max(12px, env(safe-area-inset-right, 0px))
+    env(safe-area-inset-bottom, 0px)
+    max(12px, env(safe-area-inset-left, 0px));
+  overflow: hidden;
+  background: var(--ui-statusbar-bg);
+  color: var(--ui-statusbar-fg);
+  border-top: 1px solid var(--ui-border);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(var(--ui-blur-soft)) saturate(1.2);
+  backdrop-filter: blur(var(--ui-blur-soft)) saturate(1.2);
+}
+
+.pmx-statusbar > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pmx-statusbar > span:not(.pmx-statusbar-spacer):not(:first-child) {
+  flex: none;
+}
+
+.pmx-statusbar-spacer {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.pmx-statusbar-warn {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 6px;
+  border: 1px solid var(--ui-warn-border);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-warn-bg);
+  color: var(--ui-warn-ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* ==========================================================================
+   8. Toast
+   ========================================================================== */
+
+.toast {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(38px + env(safe-area-inset-bottom, 0px));
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(420px, calc(100vw - 24px));
+  padding: 11px 16px;
+  border: 1px solid var(--ui-toast-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-toast-bg);
+  color: var(--ui-toast-fg);
+  box-shadow: var(--ui-toast-shadow);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  animation: shell-fade var(--ui-base) var(--ui-ease) both;
+}
+
+.toast[hidden] {
+  display: none;
+}
+
+.toast .dot {
+  flex: none;
+}
+
+/* ==========================================================================
+   9. Motion (shell-local; base.css tames animations under prefers-reduced-motion)
+   ========================================================================== */
+
+@keyframes shell-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   10. Responsive
+   ========================================================================== */
+
+/* ---------- tablets / phones: off-canvas tree, single-column taskbar ---------- */
+
+@media (max-width: 760px) {
+  .pmx-nav-toggle {
+    display: inline-flex;
+  }
+
+  .pmx-header {
+    gap: 7px;
+    padding-left: max(8px, env(safe-area-inset-left, 0px));
+    padding-right: max(8px, env(safe-area-inset-right, 0px));
+  }
+
+  .pmx-header-time,
+  .pmx-header-user {
+    display: none;
+  }
+
+  .pmx-header-status {
+    height: 26px;
+    padding: 0 8px;
+    gap: 5px;
+    font-size: 10.5px;
+  }
+
+  .pmx-header-btn {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  /* Off-canvas drawer: fixed below the 40px header. */
+  .pmx-tree {
+    position: fixed;
+    top: 40px;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    width: min(288px, 86vw);
+    max-width: 86vw;
+    padding-left: env(safe-area-inset-left, 0px);
+    border-right: 1px solid var(--ui-border);
+    background: var(--ui-surface-strong);
+    box-shadow: var(--ui-shadow-lg);
+    -webkit-backdrop-filter: blur(var(--ui-blur-soft)) saturate(1.2);
+    backdrop-filter: blur(var(--ui-blur-soft)) saturate(1.2);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform var(--ui-base) var(--ui-ease),
+      visibility 0s linear var(--ui-base);
+    will-change: transform;
+  }
+
+  .pmx-app.is-nav-open .pmx-tree {
+    transform: translateX(0);
+    visibility: visible;
+    transition:
+      transform var(--ui-base) var(--ui-ease),
+      visibility 0s linear 0s;
+  }
+
+  .pmx-tree-backdrop {
+    display: block;
+    position: fixed;
+    inset: 40px 0 0 0;
+    z-index: 35;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--ui-tree-backdrop);
+    cursor: pointer;
+    animation: shell-fade var(--ui-fast) var(--ui-ease) both;
+  }
+
+  /* Comfortable touch rows inside the drawer. */
+  .pmx-tree-search {
+    padding: 10px 12px;
+  }
+
+  .pmx-tree-search .pmx-input {
+    height: 40px;
+    min-height: 40px;
+    font-size: 16px;
+  }
+
+  .pmx-tree-body {
+    padding: 8px 10px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pmx-tree-root {
+    min-height: 38px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .pmx-tree-icon {
+    font-size: 14px;
+  }
+
+  .pmx-tree-children {
+    gap: 2px;
+    padding-left: 22px;
+  }
+
+  .pmx-tree-dc-links {
+    padding: 4px 0 6px 0;
+  }
+
+  .pmx-tree-row {
+    gap: 2px;
+  }
+
+  .pmx-tree-caret {
+    width: 28px;
+    height: 40px;
+    font-size: 12px;
+  }
+
+  .pmx-tree-item {
+    min-height: 38px;
+    padding: 8px 10px;
+    gap: 7px;
+    font-size: 13px;
+  }
+
+  .pmx-tree-leaf {
+    min-height: 36px;
+    padding: 7px 10px;
+    font-size: 12.5px;
+  }
+
+  .pmx-tree-link {
+    min-height: 36px;
+    padding: 7px 10px 7px 14px;
+    font-size: 12.5px;
+  }
+
+  .pmx-tree-node-type {
+    font-size: 10px;
+  }
+
+  .pmx-tree-kind {
+    font-size: 10px;
+  }
+
+  .pmx-tree-vmid {
+    font-size: 11px;
+  }
+
+  .pmx-tree-empty {
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+
+  /* Floating pill tabs scroll horizontally; content padding tightens. */
+  .pmx-tabs {
+    min-height: 44px;
+    padding: 6px 8px;
+    gap: 5px;
+  }
+
+  .pmx-tab {
+    max-width: 200px;
+  }
+
+  .pmx-tab-label {
+    padding: 0 4px 0 11px;
+    font-size: 12px;
+  }
+
+  .pmx-tab-label:last-child {
+    padding-right: 11px;
+  }
+
+  .pmx-tab-close {
+    width: 22px;
+    height: 22px;
+    margin-right: 3px;
+    font-size: 15px;
+  }
+
+  .pmx-tab-content {
+    padding: 12px 10px 16px;
+  }
+
+  /* Taskbar: single column, 240px body, 96px list, 4-column rows. */
+  .pmx-taskbar {
+    background: var(--ui-surface-strong);
+    -webkit-backdrop-filter: blur(var(--ui-blur-soft)) saturate(1.2);
+    backdrop-filter: blur(var(--ui-blur-soft)) saturate(1.2);
+  }
+
+  .pmx-taskbar-head {
+    height: 32px;
+    gap: 7px;
+    padding: 0 10px;
+  }
+
+  .pmx-taskbar-body {
+    grid-template-columns: minmax(0, 1fr);
+    height: 240px;
+  }
+
+  .pmx-taskbar-list {
+    max-height: 96px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ui-border);
+  }
+
+  .pmx-task-row {
+    grid-template-columns: 14px 112px minmax(0, 1fr) 62px;
+    gap: 6px;
+    min-height: 32px;
+    padding: 6px 8px;
+  }
+
+  .pmx-task-source {
+    display: none;
+  }
+
+  .pmx-taskbar-detail {
+    padding: 8px 10px 10px;
+  }
+
+  .pmx-log {
+    max-height: 88px;
+  }
+
+  .pmx-task-meta .pmx-kv {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+
+  /* More opaque status strip, lighter blur. */
+  .pmx-statusbar {
+    gap: 8px;
+    padding:
+      0
+      max(8px, env(safe-area-inset-right, 0px))
+      env(safe-area-inset-bottom, 0px)
+      max(8px, env(safe-area-inset-left, 0px));
+    background: var(--ui-surface-strong);
+    font-size: 10px;
+  }
+
+  .toast {
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 20px);
+    padding: 9px 12px;
+  }
+
+  .pmx-login-card {
+    padding: 22px 20px 20px;
+  }
+}
+
+/* ---------- compact header: keep brand mark + title + controls readable ---------- */
+
+@media (max-width: 620px) {
+  .pmx-brand-name,
+  .pmx-header-sep {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .pmx-header {
+    gap: 6px;
+  }
+
+  .pmx-header-btn {
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+
+  .pmx-tabs {
+    padding: 6px 6px;
+  }
+
+  .pmx-tab-content {
+    padding: 10px 8px 14px;
+  }
+
+  .pmx-login {
+    padding:
+      calc(60px + env(safe-area-inset-top, 0px))
+      calc(14px + env(safe-area-inset-right, 0px))
+      calc(20px + env(safe-area-inset-bottom, 0px))
+      calc(14px + env(safe-area-inset-left, 0px));
+  }
+
+  .pmx-login-card {
+    width: 100%;
+    padding: 20px 16px 18px;
+    border-radius: var(--ui-radius-lg);
+  }
+
+  .pmx-login-logo {
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
+  }
+
+  .pmx-login-brand h1 {
+    font-size: 18px;
+  }
+}
+
+/* ---------- narrow phones (~360px): dot-only status, tighter header rhythm ---------- */
+
+@media (max-width: 420px) {
+  .pmx-header {
+    gap: 5px;
+    padding-left: max(6px, env(safe-area-inset-left, 0px));
+    padding-right: max(6px, env(safe-area-inset-right, 0px));
+  }
+
+  .pmx-header-title {
+    font-size: 12px;
+  }
+
+  .pmx-header-btn {
+    padding: 0 8px;
+  }
+
+  /* Status pill collapses to its dot; the stream label stays available via the title tooltip. */
+  .pmx-header-status {
+    gap: 0;
+    padding: 0 6px;
+  }
+
+  .pmx-header-status > span:not(.dot):not(.pmx-header-time) {
+    display: none;
+  }
+
+  .pmx-brand {
+    gap: 0;
+  }
+
+  .pmx-splash-card {
+    padding: 24px 18px 22px;
+    border-radius: var(--ui-radius-lg);
+  }
+}
+
+/* ---------- coarse pointers: larger touch targets that still fit the 40px header ---------- */
+
+@media (pointer: coarse) {
+  .pmx-nav-toggle,
+  .pmx-header-btn.pmx-theme-toggle,
+  .pmx-theme-toggle {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .pmx-header-btn {
+    min-height: 36px;
+  }
+
+  .pmx-header-btn.pmx-theme-toggle {
+    padding: 0;
+  }
+
+  .pmx-taskbar-toggle {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+  }
+
+  .pmx-tab {
+    height: 34px;
+  }
+
+  .pmx-tab-close {
+    width: 24px;
+    height: 24px;
+  }
+
+  .pmx-task-row {
+    min-height: 36px;
+  }
+
+  .pmx-tree-item,
+  .pmx-tree-leaf,
+  .pmx-tree-link {
+    min-height: 40px;
+  }
+
+  .pmx-tree-caret {
+    height: 40px;
+  }
+
+  .pmx-login-logo {
+    width: 44px;
+    height: 44px;
+  }
+}
