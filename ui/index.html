@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-ui-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="format-detection" content="telephone=no" />
+<meta name="color-scheme" content="dark light" />
+<meta name="theme-color" content="#08090c" />
+<title>unidash console</title>
+<meta name="description" content="Unified dashboard for Proxmox VE clusters, Proxmox Backup Server instances and Linux hosts." />
+<style>
+  /* Pre-paint canvas so there is no white flash before the stylesheet loads. */
+  html { background-color: #08090c; color-scheme: dark; }
+  html[data-ui-theme="light"] { background-color: #f4f3f8; color-scheme: light; }
+</style>
+<script>
+  /* Theme bootstrap before first paint. Dark is the default; a stored preference wins. */
+  (function () {
+    var theme;
+    try {
+      theme = window.localStorage.getItem('unidash.theme');
+    } catch (e) {
+      theme = null;
+    }
+    if (theme !== 'light' && theme !== 'dark') {
+      theme = 'dark';
+    }
+    document.documentElement.setAttribute('data-ui-theme', theme);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
