@@ -6,6 +6,7 @@ import type { NpmService } from '../core/npm.js';
 import { NPM_KINDS } from '../core/npm.js';
 import type { PluginService } from '../core/plugins/service.js';
 import { PluginError } from '../core/plugins/types.js';
+import type { McpAccessControl } from '../core/mcp-access.js';
 import { ACTION_TYPES } from '../core/action-types.js';
 import { ActionError } from '../core/actions.js';
 import { errorMessage } from '../core/errors.js';
@@ -22,6 +23,7 @@ import {
 export interface McpToolDeps {
   ctx: AppContext;
   plugins: PluginService;
+  mcpAccess: McpAccessControl;
   npm: NpmService;
   consoleHub: ConsoleHub;
   auth: AuthService;
@@ -202,7 +204,7 @@ const ACTION_PARAMS_SCHEMA: Record<string, unknown> = {
 };
 
 export function createMcpTools(deps: McpToolDeps): McpToolRegistry {
-  const { ctx, plugins, npm, consoleHub, auth } = deps;
+  const { ctx, plugins, mcpAccess, npm, consoleHub, auth } = deps;
 
   const tools: McpTool[] = [
     // ---------------------------------------------------------------- read-only
@@ -1031,12 +1033,17 @@ export function createMcpTools(deps: McpToolDeps): McpToolRegistry {
   ];
 
   const byName = new Map(tools.map((t) => [t.name, t]));
-  const allowWrite = ctx.config.mcp?.allowWrite === true;
+  const writeEnabled = (): boolean => mcpAccess.canWrite();
+  const writeDeniedError = (): string =>
+    mcpAccess.state().safeMode
+      ? 'write tools are disabled: MCP safe mode is on (turn it off from the unidash dashboard)'
+      : 'write tools are disabled (set UNIDASH_MCP_ALLOW_WRITE=true on the unidash server)';
 
   return {
     list(): McpToolInfo[] {
+      const canWrite = writeEnabled();
       const staticTools: McpToolInfo[] = tools
-        .filter((t) => !t.write || allowWrite)
+        .filter((t) => !t.write || canWrite)
         .map((t) => ({
           name: t.name,
           title: t.title,
@@ -1045,7 +1052,7 @@ export function createMcpTools(deps: McpToolDeps): McpToolRegistry {
         }));
       const pluginTools: McpToolInfo[] = plugins
         .mcpTools()
-        .filter((t) => !t.write || allowWrite)
+        .filter((t) => !t.write || canWrite)
         .map((t) => ({
           name: t.name,
           title: t.title,
@@ -1055,11 +1062,12 @@ export function createMcpTools(deps: McpToolDeps): McpToolRegistry {
       return [...staticTools, ...pluginTools];
     },
     has(name: string): boolean {
+      const canWrite = writeEnabled();
       const tool = byName.get(name);
-      if (tool) return !tool.write || allowWrite;
+      if (tool) return !tool.write || canWrite;
       const dynamic = plugins.findMcpTool(name);
       if (!dynamic) return false;
-      return !dynamic.write || allowWrite;
+      return !dynamic.write || canWrite;
     },
     async call(name: string, rawArgs: unknown, call: McpCallContext): Promise<McpCallOutcome> {
       let args: Args;
@@ -1071,15 +1079,13 @@ export function createMcpTools(deps: McpToolDeps): McpToolRegistry {
         return { ok: false, error: 'arguments must be a JSON object' };
       }
 
+      const canWrite = writeEnabled();
       const tool = byName.get(name);
       if (!tool) {
         const dynamic = plugins.findMcpTool(name);
         if (!dynamic) return { ok: false, error: `unknown tool: ${name}` };
-        if (dynamic.write && !allowWrite) {
-          return {
-            ok: false,
-            error: 'write tools are disabled (set UNIDASH_MCP_ALLOW_WRITE=true on the unidash server)',
-          };
+        if (dynamic.write && !canWrite) {
+          return { ok: false, error: writeDeniedError() };
         }
         try {
           const result = await plugins.callTool(dynamic.pluginId, dynamic.tool, args, { actor: 'mcp' });
@@ -1089,11 +1095,8 @@ export function createMcpTools(deps: McpToolDeps): McpToolRegistry {
         }
       }
 
-      if (tool.write && !allowWrite) {
-        return {
-          ok: false,
-          error: 'write tools are disabled (set UNIDASH_MCP_ALLOW_WRITE=true on the unidash server)',
-        };
+      if (tool.write && !canWrite) {
+        return { ok: false, error: writeDeniedError() };
       }
       let target = name;
       if (tool.auditTarget) {
