@@ -1,0 +1,12 @@
+node_modules/
+dist/
+data/
+.env
+*.log
+.vscode/
+config/unidash.json
+config/overlay.json
+docs/instance/
+ui/node_modules/
+ui/dist/
+backup/
