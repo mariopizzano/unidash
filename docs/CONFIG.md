@@ -367,7 +367,10 @@ The MCP endpoint `/mcp` is enabled by setting `UNIDASH_MCP_TOKEN` (at least 16
 characters; generate with `openssl rand -hex 32`). The token can also be set
 as `mcp.token` in the JSON file. `UNIDASH_MCP_ALLOW_WRITE=true` (or
 `mcp.allowWrite: true`) enables the state-changing tools; it requires a token.
-The token is never printed by `--print-config` or `redactedConfig`. See
+The token is never printed by `--print-config` or `redactedConfig`. Even with
+`allowWrite=true`, the dashboard **MCP safe** header switch can force all MCP
+tools to read-only at runtime; that state is stored in
+`<dataDir>/mcp-safe-mode.json` and survives restarts. See
 [`API.md`](API.md#mcp-endpoint-mcp) for the tool list and protocol details.
 
 ## Secrets

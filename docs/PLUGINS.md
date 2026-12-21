@@ -415,8 +415,10 @@ Installed and active plugins automatically extend `tools/list` on `/mcp`:
   `plugin_uptime_kuma_overview` or `plugin_home_assistant_call_service`.
 - Descriptions are prefixed with `[Plugin Name plugin]`.
 - Read plugin tools are always listed. Write plugin tools and management tools
-  are listed only when `UNIDASH_MCP_ALLOW_WRITE=true`; calling a hidden tool
-  returns an unknown-tool error.
+  are listed only when `UNIDASH_MCP_ALLOW_WRITE=true` and the dashboard **MCP
+  safe mode** switch is off; calling a hidden tool returns an unknown-tool
+  error. Safe mode is a persisted, dashboard-only read-only override for all
+  MCP write tools.
 - Until a plugin has its required configuration it exposes no MCP tools.
 - Tool calls are audited with actor `mcp` (`plugin.tool.call`).
 
