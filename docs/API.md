@@ -719,6 +719,22 @@ plugin or tool, `409` plugin not configured, `413` package too large, `422`
 invalid manifest or incompatible API, `500` activation failure, `502`
 registry/download/checksum/tool failure, `504` timeout.
 
+## MCP access and safe mode
+
+Runtime MCP access state is exposed to the authenticated dashboard:
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | `/api/v1/mcp/status` | - | `{ "enabled": boolean, "allowWrite": boolean, "safeMode": boolean, "writeEnabled": boolean }` |
+| POST | `/api/v1/mcp/safe-mode` | `{ "enabled": true }` | updated access state; audited as `mcp.safe_mode` |
+
+`writeEnabled` is `allowWrite && !safeMode`. Safe mode is persisted in
+`<dataDir>/mcp-safe-mode.json`, survives restarts and can only be changed from
+the dashboard (not from MCP). When safe mode is on, all MCP write tools are
+omitted from `tools/list` and rejected on `tools/call`, while read tools remain
+available. Without a configured MCP token, `enabled` is `false` and the
+dashboard hides the switch.
+
 ## MCP endpoint (`/mcp`)
 
 Model Context Protocol over **Streamable HTTP** (stateless, JSON responses).
@@ -732,7 +748,9 @@ Supported JSON-RPC 2.0 methods: `initialize` (protocol versions `2025-11-25`,
 `2025-06-18`, `2025-03-26`, `2024-11-05`), `ping`, `tools/list`,
 `tools/call`; notifications (`notifications/initialized`, ...) return `202`
 with an empty body. Single messages and batches are accepted. `tools/list`
-omits write tools unless `UNIDASH_MCP_ALLOW_WRITE=true`.
+omits write tools unless `UNIDASH_MCP_ALLOW_WRITE=true` **and** MCP safe mode is
+off (see above). `initialize` reports the current safe mode in its
+`instructions`.
 
 ```bash
 curl -s http://127.0.0.1:8787/mcp \

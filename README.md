@@ -239,6 +239,19 @@ Tools cover the whole API:
   SSH keys needed on the client); `console_ticket` opens an interactive
   node/CT console or VM VNC ticket.
 
+### MCP safe mode
+
+The dashboard header has an **MCP safe: ON/off** switch. When safe mode is on,
+every MCP write tool (actions, jobs, NPM/PBS writes, plugin management, write
+plugin tools such as `plugin_home_assistant_call_service`, `exec`,
+`console_ticket`) is hidden from `tools/list` and denied on `tools/call`; read
+tools stay available. It overrides `UNIDASH_MCP_ALLOW_WRITE=true`, is persisted
+in `<dataDir>/mcp-safe-mode.json`, survives restarts and can only be toggled
+from the authenticated dashboard (not from MCP). `GET /api/v1/mcp/status`
+returns `{ enabled, allowWrite, safeMode, writeEnabled }`;
+`POST /api/v1/mcp/safe-mode` with `{ "enabled": true|false }` toggles it and
+writes an `mcp.safe_mode` audit event.
+
 Example OpenCode client configuration:
 
 ```jsonc
