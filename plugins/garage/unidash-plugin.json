@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "garage",
   "name": "Garage S3",
-  "version": "1.0.0",
-  "description": "Garage cluster health, node status, buckets and bucket details through the Admin API v2.",
+  "version": "1.1.0",
+  "description": "Garage cluster health, nodes, buckets and access keys with guarded bucket/key administration through the Admin API v2.",
   "author": "Mario Pizzano",
   "license": "MIT",
   "homepage": "https://github.com/mariopizzano/unidash/tree/main/plugins/garage",
@@ -15,7 +15,9 @@
     "garage",
     "s3",
     "storage",
-    "cluster"
+    "cluster",
+    "buckets",
+    "keys"
   ],
   "compatibility": {
     "pluginApi": 1,
@@ -25,7 +27,7 @@
   "files": [
     {
       "path": "index.mjs",
-      "sha256": "61ec15763acf941cb61235a7f6d5a98c963ff3dda9a9cc8d5b377eb6fe3ba8b1"
+      "sha256": "1fc9dfdf7548f5f9692ba135d745698a354873dd6cc1ff917f552ea7e561089d"
     }
   ],
   "config": [
@@ -110,6 +112,170 @@
             "description": "Bucket global alias"
           }
         },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "keys",
+      "title": "Access keys",
+      "description": "ListKeys: Garage access keys with id, name, expiration and expired flag (no secrets).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "key_info",
+      "title": "Access key detail",
+      "description": "GetKeyInfo for one access key: permissions and bucket access (no secret key).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "accessKeyId": {
+            "type": "string",
+            "description": "Access key id"
+          }
+        },
+        "required": [
+          "accessKeyId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_bucket",
+      "title": "Create bucket",
+      "description": "Create a Garage bucket with an optional global alias (write).",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "globalAlias": {
+            "type": "string",
+            "description": "Optional global alias for the new bucket"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_bucket",
+      "title": "Delete bucket",
+      "description": "Delete an empty Garage bucket by id or global alias (write, destructive; non-empty buckets are refused by Garage).",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "description": "Bucket id (64 hex) or global alias",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "bucket"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_key",
+      "title": "Create access key",
+      "description": "Create a Garage S3 access key (write). The secretAccessKey is returned only once in this response.",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Optional key name",
+            "maxLength": 100
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_key",
+      "title": "Delete access key",
+      "description": "Delete a Garage S3 access key (write, destructive).",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "accessKeyId": {
+            "type": "string",
+            "description": "Access key id",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "accessKeyId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_bucket_website",
+      "title": "Update bucket website",
+      "description": "Enable/disable static website serving for a bucket and optionally set index/error documents (write).",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "description": "Bucket id (64 hex) or global alias",
+            "minLength": 1
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Enable or disable website access"
+          },
+          "indexDocument": {
+            "type": "string",
+            "description": "Optional index document, for example index.html"
+          },
+          "errorDocument": {
+            "type": "string",
+            "description": "Optional error document, for example 404.html"
+          }
+        },
+        "required": [
+          "bucket",
+          "enabled"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_bucket_quota",
+      "title": "Update bucket quota",
+      "description": "Set maxSize (bytes) and/or maxObjects for a bucket (write). Omitted limits are preserved.",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "description": "Bucket id (64 hex) or global alias",
+            "minLength": 1
+          },
+          "maxSizeBytes": {
+            "type": "integer",
+            "description": "Maximum bucket size in bytes",
+            "minimum": 0
+          },
+          "maxObjects": {
+            "type": "integer",
+            "description": "Maximum number of objects",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "bucket"
+        ],
         "additionalProperties": false
       }
     }
@@ -257,6 +423,184 @@
           {
             "type": "text",
             "content": "Uses the Garage Admin API v2 (/v2/GetClusterHealth, /v2/GetClusterStatus, /v2/ListBuckets) with an Authorization: Bearer token."
+          }
+        ]
+      },
+      {
+        "id": "admin",
+        "title": "Buckets & keys",
+        "description": "Garage access keys, buckets, website access and quotas. Write tools require MCP safe mode off for MCP calls.",
+        "sources": [
+          {
+            "id": "keys",
+            "tool": "keys"
+          }
+        ],
+        "widgets": [
+          {
+            "type": "table",
+            "title": "Access keys",
+            "source": "keys",
+            "path": "keys",
+            "columns": [
+              {
+                "key": "id",
+                "label": "Access key id",
+                "format": "code"
+              },
+              {
+                "key": "name",
+                "label": "Name"
+              },
+              {
+                "key": "expired",
+                "label": "Expired",
+                "format": "badge",
+                "toneMap": {
+                  "false": "ok",
+                  "true": "danger"
+                }
+              },
+              {
+                "key": "created",
+                "label": "Created",
+                "format": "datetime"
+              },
+              {
+                "key": "expiration",
+                "label": "Expiration",
+                "format": "datetime"
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Create bucket",
+            "description": "Creates a new empty bucket, optionally with a global alias.",
+            "tool": "create_bucket",
+            "submitLabel": "Create bucket",
+            "confirm": "Create this Garage bucket?",
+            "fields": [
+              {
+                "key": "globalAlias",
+                "label": "Global alias",
+                "type": "string",
+                "placeholder": "optional alias"
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Delete bucket",
+            "description": "Destructive. Garage refuses to delete non-empty buckets. Use the bucket id or global alias.",
+            "tool": "delete_bucket",
+            "submitLabel": "Delete bucket",
+            "confirm": "Delete this Garage bucket? Aliases will be removed too.",
+            "fields": [
+              {
+                "key": "bucket",
+                "label": "Bucket id or alias",
+                "type": "string",
+                "required": true
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Create access key",
+            "description": "The new secret access key is shown only in the result of this call. Store it securely.",
+            "tool": "create_key",
+            "submitLabel": "Create key",
+            "confirm": "Create a new Garage S3 access key?",
+            "fields": [
+              {
+                "key": "name",
+                "label": "Key name",
+                "type": "string",
+                "placeholder": "unidash-key"
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Delete access key",
+            "description": "Destructive: revokes the key on all buckets.",
+            "tool": "delete_key",
+            "submitLabel": "Delete key",
+            "confirm": "Delete this Garage access key? Its access will be removed from every bucket.",
+            "fields": [
+              {
+                "key": "accessKeyId",
+                "label": "Access key id",
+                "type": "string",
+                "required": true,
+                "placeholder": "GK..."
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Bucket website",
+            "description": "Enable/disable static website serving for a bucket.",
+            "tool": "update_bucket_website",
+            "submitLabel": "Update website",
+            "confirm": "Update the static website configuration of this bucket?",
+            "fields": [
+              {
+                "key": "bucket",
+                "label": "Bucket id or alias",
+                "type": "string",
+                "required": true
+              },
+              {
+                "key": "enabled",
+                "label": "Website enabled",
+                "type": "boolean",
+                "default": true
+              },
+              {
+                "key": "indexDocument",
+                "label": "Index document",
+                "type": "string",
+                "placeholder": "index.html"
+              },
+              {
+                "key": "errorDocument",
+                "label": "Error document",
+                "type": "string",
+                "placeholder": "404.html"
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Bucket quota",
+            "description": "Set a byte size and/or object count quota. Omitted values are preserved.",
+            "tool": "update_bucket_quota",
+            "submitLabel": "Update quota",
+            "confirm": "Apply these quota limits to the Garage bucket?",
+            "fields": [
+              {
+                "key": "bucket",
+                "label": "Bucket id or alias",
+                "type": "string",
+                "required": true
+              },
+              {
+                "key": "maxSizeBytes",
+                "label": "Max size (bytes)",
+                "type": "number"
+              },
+              {
+                "key": "maxObjects",
+                "label": "Max objects",
+                "type": "number"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "content": "All write tools call the Garage Admin API v2 and are audited by unidash; secrets returned by create_key are never logged by unidash."
           }
         ]
       }
