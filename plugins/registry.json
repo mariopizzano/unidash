@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-21",
+  "plugins": [
+    {
+      "id": "uptime-kuma",
+      "name": "Uptime Kuma",
+      "version": "1.0.0",
+      "description": "Read a public Uptime Kuma status page: overall state, monitor status, pings and uptime.",
+      "author": "Mario Pizzano",
+      "categories": [
+        "monitoring"
+      ],
+      "manifestUrl": "uptime-kuma/unidash-plugin.json"
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare",
+      "version": "1.0.0",
+      "description": "Zones, DNS records and Cloudflare Tunnels through the Cloudflare API v4.",
+      "author": "Mario Pizzano",
+      "categories": [
+        "network",
+        "dns"
+      ],
+      "manifestUrl": "cloudflare/unidash-plugin.json"
+    },
+    {
+      "id": "home-assistant",
+      "name": "Home Assistant",
+      "version": "1.0.0",
+      "description": "Home Assistant overview, entity search and service calls through the REST API.",
+      "author": "Mario Pizzano",
+      "categories": [
+        "automation",
+        "smart-home"
+      ],
+      "manifestUrl": "home-assistant/unidash-plugin.json"
+    },
+    {
+      "id": "jellyfin",
+      "name": "Jellyfin",
+      "version": "1.0.0",
+      "description": "Jellyfin server info, library counts, active sessions and libraries.",
+      "author": "Mario Pizzano",
+      "categories": [
+        "media"
+      ],
+      "manifestUrl": "jellyfin/unidash-plugin.json"
+    },
+    {
+      "id": "immich",
+      "name": "Immich",
+      "version": "1.0.0",
+      "description": "Immich server version, photo/video counts, storage usage and per-user statistics.",
+      "author": "Mario Pizzano",
+      "categories": [
+        "media",
+        "photos"
+      ],
+      "manifestUrl": "immich/unidash-plugin.json"
+    },
+    {
+      "id": "garage",
+      "name": "Garage S3",
+      "version": "1.0.0",
+      "description": "Garage cluster health, node status, buckets and bucket details through the Admin API v2.",
+      "author": "Mario Pizzano",
+      "categories": [
+        "storage",
+        "s3"
+      ],
+      "manifestUrl": "garage/unidash-plugin.json"
+    },
+    {
+      "id": "vaultwarden",
+      "name": "Vaultwarden",
+      "version": "1.0.0",
+      "description": "Vaultwarden liveness, version, client configuration and optional admin user overview.",
+      "author": "Mario Pizzano",
+      "categories": [
+        "security"
+      ],
+      "manifestUrl": "vaultwarden/unidash-plugin.json"
+    }
+  ]
+}

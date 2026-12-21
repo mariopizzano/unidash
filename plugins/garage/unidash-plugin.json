@@ -1,0 +1,265 @@
+{
+  "schemaVersion": 1,
+  "id": "garage",
+  "name": "Garage S3",
+  "version": "1.0.0",
+  "description": "Garage cluster health, node status, buckets and bucket details through the Admin API v2.",
+  "author": "Mario Pizzano",
+  "license": "MIT",
+  "homepage": "https://github.com/mariopizzano/unidash/tree/main/plugins/garage",
+  "categories": [
+    "storage",
+    "s3"
+  ],
+  "keywords": [
+    "garage",
+    "s3",
+    "storage",
+    "cluster"
+  ],
+  "compatibility": {
+    "pluginApi": 1,
+    "unidash": ">=0.4.0"
+  },
+  "entry": "index.mjs",
+  "files": [
+    {
+      "path": "index.mjs",
+      "sha256": "61ec15763acf941cb61235a7f6d5a98c963ff3dda9a9cc8d5b377eb6fe3ba8b1"
+    }
+  ],
+  "config": [
+    {
+      "key": "url",
+      "label": "Garage Admin API URL",
+      "type": "url",
+      "required": true,
+      "default": "http://localhost:3903",
+      "placeholder": "http://192.168.1.150:3903",
+      "help": "Garage admin API port (3903 by default), not the S3 API port."
+    },
+    {
+      "key": "adminToken",
+      "label": "Admin API token",
+      "type": "secret",
+      "required": true,
+      "env": "GARAGE_ADMIN_TOKEN",
+      "help": "Admin API bearer token configured in Garage (admin.metrics_token / garage.toml)."
+    },
+    {
+      "key": "insecureTls",
+      "label": "Allow self-signed TLS",
+      "type": "boolean",
+      "default": false
+    }
+  ],
+  "tools": [
+    {
+      "name": "overview",
+      "title": "Garage overview",
+      "description": "Cluster health, node connectivity, layout version, buckets and node list.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "health",
+      "title": "Cluster health",
+      "description": "GetClusterHealth: cluster status and partition quorum counts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "nodes",
+      "title": "Cluster nodes",
+      "description": "GetClusterStatus: nodes, addresses, role, capacity and free space.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "buckets",
+      "title": "Buckets",
+      "description": "ListBuckets: all buckets with global and local aliases.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "bucket_info",
+      "title": "Bucket detail",
+      "description": "GetBucketInfo for one bucket by id or globalAlias.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Bucket id (hex)"
+          },
+          "globalAlias": {
+            "type": "string",
+            "description": "Bucket global alias"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "ui": {
+    "tabs": [
+      {
+        "id": "overview",
+        "title": "Garage",
+        "description": "Cluster health, nodes and buckets.",
+        "sources": [
+          {
+            "id": "overview",
+            "tool": "overview"
+          }
+        ],
+        "widgets": [
+          {
+            "type": "stats",
+            "title": "Cluster",
+            "source": "overview",
+            "items": [
+              {
+                "label": "Status",
+                "path": "summary.status",
+                "toneMap": {
+                  "healthy": "ok",
+                  "degraded": "warn",
+                  "unavailable": "danger",
+                  "unknown": "idle"
+                }
+              },
+              {
+                "label": "Connected nodes",
+                "path": "summary.connectedNodes",
+                "format": "number"
+              },
+              {
+                "label": "Known nodes",
+                "path": "summary.knownNodes",
+                "format": "number"
+              },
+              {
+                "label": "Storage nodes up",
+                "path": "summary.storageNodesUp",
+                "format": "number"
+              },
+              {
+                "label": "Storage nodes",
+                "path": "summary.storageNodes",
+                "format": "number"
+              },
+              {
+                "label": "Buckets",
+                "path": "summary.buckets",
+                "format": "number"
+              },
+              {
+                "label": "Partitions quorum",
+                "path": "summary.partitionsQuorum",
+                "format": "number"
+              },
+              {
+                "label": "Partitions",
+                "path": "summary.partitions",
+                "format": "number"
+              },
+              {
+                "label": "Layout version",
+                "path": "summary.layoutVersion",
+                "format": "number"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Nodes",
+            "source": "overview",
+            "path": "nodes",
+            "columns": [
+              {
+                "key": "hostname",
+                "label": "Hostname"
+              },
+              {
+                "key": "addr",
+                "label": "Address",
+                "format": "code"
+              },
+              {
+                "key": "isUp",
+                "label": "Up",
+                "format": "badge",
+                "toneMap": {
+                  "true": "ok",
+                  "false": "danger"
+                }
+              },
+              {
+                "key": "draining",
+                "label": "Draining",
+                "format": "badge",
+                "toneMap": {
+                  "false": "ok",
+                  "true": "warn"
+                }
+              },
+              {
+                "key": "zone",
+                "label": "Zone"
+              },
+              {
+                "key": "capacity",
+                "label": "Capacity",
+                "format": "bytes"
+              },
+              {
+                "key": "garageVersion",
+                "label": "Version"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Buckets",
+            "source": "overview",
+            "path": "buckets",
+            "columns": [
+              {
+                "key": "aliases",
+                "label": "Aliases"
+              },
+              {
+                "key": "id",
+                "label": "Bucket id",
+                "format": "code"
+              },
+              {
+                "key": "created",
+                "label": "Created",
+                "format": "datetime"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "content": "Uses the Garage Admin API v2 (/v2/GetClusterHealth, /v2/GetClusterStatus, /v2/ListBuckets) with an Authorization: Bearer token."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,287 @@
+{
+  "schemaVersion": 1,
+  "id": "home-assistant",
+  "name": "Home Assistant",
+  "version": "1.0.0",
+  "description": "Home Assistant overview, entity search and service calls through the REST API.",
+  "author": "Mario Pizzano",
+  "license": "MIT",
+  "homepage": "https://github.com/mariopizzano/unidash/tree/main/plugins/home-assistant",
+  "categories": [
+    "automation",
+    "smart-home"
+  ],
+  "keywords": [
+    "home-assistant",
+    "smart-home",
+    "entities",
+    "services"
+  ],
+  "compatibility": {
+    "pluginApi": 1,
+    "unidash": ">=0.4.0"
+  },
+  "entry": "index.mjs",
+  "files": [
+    {
+      "path": "index.mjs",
+      "sha256": "a898307437abd96ffebbacda57b84e2af6de8ac45010be1a9d5cfd605c952cb3"
+    }
+  ],
+  "config": [
+    {
+      "key": "url",
+      "label": "Home Assistant URL",
+      "type": "url",
+      "required": true,
+      "default": "http://localhost:8123",
+      "placeholder": "http://192.168.1.200:8123",
+      "help": "Base URL of the Home Assistant frontend/API."
+    },
+    {
+      "key": "token",
+      "label": "Long-lived access token",
+      "type": "secret",
+      "required": true,
+      "env": "HOME_ASSISTANT_TOKEN",
+      "help": "Profile → Security → Long-lived access tokens. The token carries its user permissions."
+    },
+    {
+      "key": "insecureTls",
+      "label": "Allow self-signed TLS",
+      "type": "boolean",
+      "default": false,
+      "help": "Accept self-signed certificates on the Home Assistant URL."
+    }
+  ],
+  "tools": [
+    {
+      "name": "overview",
+      "title": "Home Assistant overview",
+      "description": "Server info, entity counts, domain breakdown and unavailable/unknown entities.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "entities",
+      "title": "Search entities",
+      "description": "Filter entities by domain, state or text and return normalized states.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "description": "Domain filter, for example light"
+          },
+          "search": {
+            "type": "string",
+            "description": "Case-insensitive search in entity id and friendly name"
+          },
+          "state": {
+            "type": "string",
+            "description": "Exact state filter, for example on or unavailable"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum entities to return (1..500, default 100)",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "entity",
+      "title": "Entity state",
+      "description": "Full state and attributes of one entity.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "description": "Entity id, for example light.kitchen",
+            "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$"
+          }
+        },
+        "required": [
+          "entity_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "call_service",
+      "title": "Call service",
+      "description": "Call a Home Assistant service/action (write tool). Sends POST /api/services/{domain}/{service} with entity_id and optional data.",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "description": "Service domain, for example light",
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "service": {
+            "type": "string",
+            "description": "Service name, for example turn_on",
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "entity_id": {
+            "type": "string",
+            "description": "Optional target entity id"
+          },
+          "data": {
+            "type": "object",
+            "description": "Optional extra service data",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "domain",
+          "service"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "ui": {
+    "tabs": [
+      {
+        "id": "overview",
+        "title": "Home Assistant",
+        "description": "Entity health and service calls.",
+        "sources": [
+          {
+            "id": "overview",
+            "tool": "overview"
+          }
+        ],
+        "widgets": [
+          {
+            "type": "stats",
+            "title": "Server",
+            "source": "overview",
+            "items": [
+              {
+                "label": "Entities",
+                "path": "summary.entities",
+                "format": "number"
+              },
+              {
+                "label": "Available",
+                "path": "summary.available",
+                "format": "number"
+              },
+              {
+                "label": "Unavailable",
+                "path": "summary.unavailable",
+                "format": "number"
+              },
+              {
+                "label": "Unknown",
+                "path": "summary.unknown",
+                "format": "number"
+              },
+              {
+                "label": "Domains",
+                "path": "summary.domains",
+                "format": "number"
+              },
+              {
+                "label": "Version",
+                "path": "server.version"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Needs attention",
+            "source": "overview",
+            "path": "attention",
+            "columns": [
+              {
+                "key": "name",
+                "label": "Entity"
+              },
+              {
+                "key": "entityId",
+                "label": "Entity id",
+                "format": "code"
+              },
+              {
+                "key": "state",
+                "label": "State",
+                "format": "badge",
+                "toneMap": {
+                  "unavailable": "danger",
+                  "unknown": "warn"
+                }
+              },
+              {
+                "key": "lastChanged",
+                "label": "Last changed"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Domains",
+            "source": "overview",
+            "path": "domains",
+            "columns": [
+              {
+                "key": "domain",
+                "label": "Domain"
+              },
+              {
+                "key": "entities",
+                "label": "Entities",
+                "format": "number"
+              },
+              {
+                "key": "unavailable",
+                "label": "Unavailable",
+                "format": "number"
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "title": "Call a service",
+            "description": "Calls POST /api/services/{domain}/{service}. This performs a real action in Home Assistant.",
+            "tool": "call_service",
+            "submitLabel": "Call service",
+            "confirm": "Call this Home Assistant service? This can change devices or automations.",
+            "fields": [
+              {
+                "key": "domain",
+                "label": "Domain",
+                "type": "string",
+                "required": true,
+                "placeholder": "light"
+              },
+              {
+                "key": "service",
+                "label": "Service",
+                "type": "string",
+                "required": true,
+                "placeholder": "turn_on"
+              },
+              {
+                "key": "entity_id",
+                "label": "Entity id",
+                "type": "string",
+                "placeholder": "light.kitchen"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

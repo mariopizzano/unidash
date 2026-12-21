@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "id": "jellyfin",
+  "name": "Jellyfin",
+  "version": "1.0.0",
+  "description": "Jellyfin server info, library counts, active sessions and libraries.",
+  "author": "Mario Pizzano",
+  "license": "MIT",
+  "homepage": "https://github.com/mariopizzano/unidash/tree/main/plugins/jellyfin",
+  "categories": [
+    "media"
+  ],
+  "keywords": [
+    "jellyfin",
+    "media",
+    "sessions",
+    "libraries"
+  ],
+  "compatibility": {
+    "pluginApi": 1,
+    "unidash": ">=0.4.0"
+  },
+  "entry": "index.mjs",
+  "files": [
+    {
+      "path": "index.mjs",
+      "sha256": "ab84513ae854d005cae5c82a6a0c465bc48c04c72ab9c72956bf09f579a39c64"
+    }
+  ],
+  "config": [
+    {
+      "key": "url",
+      "label": "Jellyfin URL",
+      "type": "url",
+      "required": true,
+      "default": "http://localhost:8096",
+      "help": "Base URL reachable from the unidash server."
+    },
+    {
+      "key": "apiKey",
+      "label": "API key",
+      "type": "secret",
+      "required": true,
+      "env": "JELLYFIN_API_KEY",
+      "help": "Dashboard → Advanced → API Keys. An administrator key is needed for library and system endpoints."
+    },
+    {
+      "key": "insecureTls",
+      "label": "Allow self-signed TLS",
+      "type": "boolean",
+      "default": false
+    }
+  ],
+  "tools": [
+    {
+      "name": "overview",
+      "title": "Jellyfin overview",
+      "description": "Server info, item counts, active sessions and libraries (optional calls report warnings).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sessions",
+      "title": "Active sessions",
+      "description": "Current Jellyfin sessions and now-playing items.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "libraries",
+      "title": "Libraries",
+      "description": "Configured Jellyfin virtual folders/libraries.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ],
+  "ui": {
+    "tabs": [
+      {
+        "id": "overview",
+        "title": "Jellyfin",
+        "description": "Server, library and streaming session overview.",
+        "sources": [
+          {
+            "id": "overview",
+            "tool": "overview"
+          }
+        ],
+        "widgets": [
+          {
+            "type": "stats",
+            "title": "Library",
+            "source": "overview",
+            "items": [
+              {
+                "label": "Version",
+                "path": "server.version"
+              },
+              {
+                "label": "Movies",
+                "path": "summary.movies",
+                "format": "number"
+              },
+              {
+                "label": "Series",
+                "path": "summary.series",
+                "format": "number"
+              },
+              {
+                "label": "Episodes",
+                "path": "summary.episodes",
+                "format": "number"
+              },
+              {
+                "label": "Songs",
+                "path": "summary.songs",
+                "format": "number"
+              },
+              {
+                "label": "Sessions",
+                "path": "summary.sessions",
+                "format": "number"
+              },
+              {
+                "label": "Playing",
+                "path": "summary.playing",
+                "format": "number"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Sessions",
+            "source": "overview",
+            "path": "sessions",
+            "columns": [
+              {
+                "key": "user",
+                "label": "User"
+              },
+              {
+                "key": "client",
+                "label": "Client"
+              },
+              {
+                "key": "device",
+                "label": "Device"
+              },
+              {
+                "key": "item",
+                "label": "Now playing"
+              },
+              {
+                "key": "itemType",
+                "label": "Type"
+              },
+              {
+                "key": "playMethod",
+                "label": "Method"
+              },
+              {
+                "key": "paused",
+                "label": "Paused",
+                "format": "badge",
+                "toneMap": {
+                  "false": "ok",
+                  "true": "warn"
+                }
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Libraries",
+            "source": "overview",
+            "path": "libraries",
+            "columns": [
+              {
+                "key": "name",
+                "label": "Library"
+              },
+              {
+                "key": "collectionType",
+                "label": "Type"
+              },
+              {
+                "key": "locations",
+                "label": "Locations"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "content": "Sessions and system info use the Jellyfin API with the configured key. Optional endpoints that fail are reported in overview warnings."
+          }
+        ]
+      }
+    ]
+  }
+}

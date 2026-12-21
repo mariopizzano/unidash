@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "id": "immich",
+  "name": "Immich",
+  "version": "1.0.0",
+  "description": "Immich server version, photo/video counts, storage usage and per-user statistics.",
+  "author": "Mario Pizzano",
+  "license": "MIT",
+  "homepage": "https://github.com/mariopizzano/unidash/tree/main/plugins/immich",
+  "categories": [
+    "media",
+    "photos"
+  ],
+  "keywords": [
+    "immich",
+    "photos",
+    "storage"
+  ],
+  "compatibility": {
+    "pluginApi": 1,
+    "unidash": ">=0.4.0"
+  },
+  "entry": "index.mjs",
+  "files": [
+    {
+      "path": "index.mjs",
+      "sha256": "b994b4942ceb210baac31733231fe26999214773dac58dc4ff470213c288f135"
+    }
+  ],
+  "config": [
+    {
+      "key": "url",
+      "label": "Immich URL",
+      "type": "url",
+      "required": true,
+      "default": "http://localhost:2283",
+      "help": "Base URL reachable from the unidash server (API is under /api)."
+    },
+    {
+      "key": "apiKey",
+      "label": "API key",
+      "type": "secret",
+      "required": true,
+      "env": "IMMICH_API_KEY",
+      "help": "Account Settings → API Keys. Server statistics require an administrator key."
+    },
+    {
+      "key": "insecureTls",
+      "label": "Allow self-signed TLS",
+      "type": "boolean",
+      "default": false
+    }
+  ],
+  "tools": [
+    {
+      "name": "overview",
+      "title": "Immich overview",
+      "description": "Server info, library counts, storage usage and per-user usage.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "statistics",
+      "title": "Statistics",
+      "description": "Raw normalized server statistics (photos, videos, storage usage).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "users",
+      "title": "Users",
+      "description": "Immich users (requires an administrator API key).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ],
+  "ui": {
+    "tabs": [
+      {
+        "id": "overview",
+        "title": "Immich",
+        "description": "Library and storage overview from the Immich API.",
+        "sources": [
+          {
+            "id": "overview",
+            "tool": "overview"
+          }
+        ],
+        "widgets": [
+          {
+            "type": "stats",
+            "title": "Library",
+            "source": "overview",
+            "items": [
+              {
+                "label": "Version",
+                "path": "server.version"
+              },
+              {
+                "label": "Photos",
+                "path": "summary.photos",
+                "format": "number"
+              },
+              {
+                "label": "Videos",
+                "path": "summary.videos",
+                "format": "number"
+              },
+              {
+                "label": "Assets",
+                "path": "summary.assets",
+                "format": "number"
+              },
+              {
+                "label": "Usage",
+                "path": "summary.usageBytes",
+                "format": "bytes"
+              },
+              {
+                "label": "Users",
+                "path": "summary.users",
+                "format": "number"
+              },
+              {
+                "label": "Disk usage",
+                "path": "summary.diskUsageRatio",
+                "format": "percent"
+              },
+              {
+                "label": "Disk used",
+                "path": "summary.diskUsedBytes",
+                "format": "bytes"
+              },
+              {
+                "label": "Disk size",
+                "path": "summary.diskSizeBytes",
+                "format": "bytes"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Users",
+            "source": "overview",
+            "path": "users",
+            "columns": [
+              {
+                "key": "name",
+                "label": "User"
+              },
+              {
+                "key": "photos",
+                "label": "Photos",
+                "format": "number"
+              },
+              {
+                "key": "videos",
+                "label": "Videos",
+                "format": "number"
+              },
+              {
+                "key": "usageBytes",
+                "label": "Usage",
+                "format": "bytes"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "content": "Uses /api/server/about, /api/server/statistics, /api/server/storage and /api/server/ping with the x-api-key header."
+          }
+        ]
+      }
+    ]
+  }
+}
