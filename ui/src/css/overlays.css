@@ -1,0 +1,832 @@
+/* overlays.css — overlay chrome (modal dialogs, guest/container detail primitives)
+   and the legacy shared controls they still use (.btn*, .icon-btn, .field/.input/.select).
+   Written from scratch against the component markup and the base.css token system.
+   Colors, surfaces, borders, shadows, radii, blur and motion come only from var(--ui-*). */
+
+/* ==========================================================================
+   1. Legacy buttons
+   ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm);
+  background-color: transparent;
+  color: var(--ui-text);
+  font-family: var(--ui-font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  text-decoration: none;
+  vertical-align: middle;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  transition:
+    background-color var(--ui-fast) var(--ui-ease),
+    border-color var(--ui-fast) var(--ui-ease),
+    color var(--ui-fast) var(--ui-ease),
+    box-shadow var(--ui-fast) var(--ui-ease),
+    transform var(--ui-fast) var(--ui-ease),
+    opacity var(--ui-fast) var(--ui-ease);
+}
+
+.btn-sm {
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+
+/* Primary — violet gradient, high-contrast label on top. */
+.btn-primary {
+  border-color: transparent;
+  background-color: var(--ui-accent-strong);
+  background-image: var(--ui-accent-gradient);
+  color: var(--ui-on-accent);
+  box-shadow: var(--ui-shadow-accent);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--ui-accent-hover);
+  background-image: var(--ui-accent-gradient-hover);
+  color: var(--ui-on-accent);
+  transform: translateY(-1px);
+}
+
+/* Secondary — elevated neutral surface with a crisp hairline. */
+.btn-secondary {
+  border-color: var(--ui-border);
+  background-color: var(--ui-surface-soft);
+  color: var(--ui-text);
+  box-shadow: none;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--ui-accent-border);
+  background-color: var(--ui-surface-strong);
+  color: var(--ui-text);
+  transform: translateY(-1px);
+}
+
+/* Ghost — transparent, used for inline row actions. */
+.btn-ghost {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--ui-text-2);
+  box-shadow: none;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background-color: var(--ui-overlay-hover);
+  color: var(--ui-text);
+}
+
+/* Danger — tinted glass that stays legible in light and dark. */
+.btn-danger {
+  border-color: var(--ui-danger-border);
+  background-color: var(--ui-danger-bg);
+  color: var(--ui-danger-ink);
+  box-shadow: none;
+}
+
+.btn-danger:hover:not(:disabled) {
+  border-color: var(--ui-danger);
+  background-color: var(--ui-danger-border);
+  color: var(--ui-danger-ink);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.btn:disabled,
+.btn[disabled] {
+  opacity: 0.52;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+
+.btn:focus-visible:not(:disabled) {
+  outline: none;
+  box-shadow: var(--ui-focus);
+}
+
+/* Square-ish close / icon button; centers the 18px <Icon>. */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-pill);
+  background-color: var(--ui-surface-soft);
+  color: var(--ui-text-2);
+  line-height: 0;
+  box-shadow: none;
+  transition:
+    background-color var(--ui-fast) var(--ui-ease),
+    border-color var(--ui-fast) var(--ui-ease),
+    color var(--ui-fast) var(--ui-ease),
+    box-shadow var(--ui-fast) var(--ui-ease),
+    transform var(--ui-fast) var(--ui-ease);
+}
+
+.icon-btn .od-icon {
+  display: block;
+  flex: none;
+  vertical-align: 0;
+  pointer-events: none;
+}
+
+.icon-btn:hover {
+  border-color: var(--ui-border-strong);
+  background-color: var(--ui-surface-strong);
+  color: var(--ui-text);
+  box-shadow: var(--ui-shadow-sm);
+  transform: translateY(-1px);
+}
+
+.icon-btn:active {
+  background-color: var(--ui-surface-solid);
+  transform: translateY(0) scale(0.955);
+}
+
+.icon-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus);
+}
+
+/* ==========================================================================
+   2. Legacy form controls (.field / .input / .select)
+   ========================================================================== */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ui-text-2);
+  font-family: var(--ui-font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.005em;
+}
+
+.field.search-field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.field.select-field {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.input,
+.select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background-color: var(--ui-input-bg);
+  color: var(--ui-text);
+  font-family: var(--ui-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  box-shadow: none;
+  -webkit-appearance: none;
+  appearance: none;
+  transition:
+    background-color var(--ui-fast) var(--ui-ease),
+    border-color var(--ui-fast) var(--ui-ease),
+    color var(--ui-fast) var(--ui-ease),
+    box-shadow var(--ui-fast) var(--ui-ease),
+    opacity var(--ui-fast) var(--ui-ease);
+}
+
+.input {
+  cursor: text;
+}
+
+.input::placeholder {
+  color: var(--ui-placeholder);
+  opacity: 1;
+}
+
+/* Select keeps native behaviour (appearance: none) with a currentColor triangle
+   built from two tiny gradients, so it adapts to both themes without fixed colors. */
+.select {
+  padding-right: 34px;
+  cursor: pointer;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-repeat: no-repeat;
+  background-position:
+    calc(100% - 19px) 50%,
+    calc(100% - 14px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  text-overflow: ellipsis;
+}
+
+.select option {
+  background-color: var(--ui-surface-solid);
+  color: var(--ui-text);
+}
+
+.input:hover:not(:disabled),
+.select:hover:not(:disabled) {
+  border-color: var(--ui-border-strong);
+}
+
+.input:focus-visible:not(:disabled),
+.select:focus-visible:not(:disabled) {
+  outline: none;
+  border-color: var(--ui-accent);
+  background-color: var(--ui-input-bg-focus);
+  color: var(--ui-text);
+  box-shadow: var(--ui-focus);
+}
+
+.input:disabled,
+.select:disabled {
+  opacity: 0.58;
+  background-color: var(--ui-surface-muted);
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   3. Modal dialogs (dialog.modal-screen)
+   ========================================================================== */
+
+@keyframes overlay-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+dialog.modal-screen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(8px, 2vw, 24px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ui-text);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.modal-screen[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: ui-modal-in var(--ui-base) var(--ui-ease) both;
+}
+
+dialog.modal-screen::backdrop {
+  background: var(--ui-backdrop);
+  -webkit-backdrop-filter: blur(var(--ui-blur-soft)) saturate(125%);
+  backdrop-filter: blur(var(--ui-blur-soft)) saturate(125%);
+  animation: overlay-backdrop-in var(--ui-base) var(--ui-ease) both;
+}
+
+/* Clean modal sheet: header and footer stay pinned, only the body scrolls. */
+.modal-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  width: 100%;
+  max-width: 760px;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--ui-glass-border);
+  border-radius: var(--ui-radius-xl);
+  background-color: var(--ui-surface-strong);
+  background-image: var(--ui-panel-sheen);
+  color: var(--ui-text);
+  box-shadow: var(--ui-shadow-modal), var(--ui-shadow-inset);
+  -webkit-backdrop-filter: blur(var(--ui-blur-strong)) saturate(1.2);
+  backdrop-filter: blur(var(--ui-blur-strong)) saturate(1.2);
+}
+
+/* Thin violet accent hairline along the top edge of the sheet. */
+.modal-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--ui-accent-gradient);
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* With a footer only the body scrolls; head and foot stay pinned. */
+.modal-shell.has-foot > .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.modal-shell.has-foot > .modal-foot {
+  flex: none;
+}
+
+.modal-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid var(--ui-divider);
+  background-color: transparent;
+}
+
+.modal-head-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.modal-id {
+  margin: 0;
+  color: var(--ui-link);
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.modal-title {
+  margin: 0;
+  color: var(--ui-text);
+  font-family: var(--ui-font-sans);
+  font-size: clamp(18px, 2.1vw, 22px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.024em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* An empty or missing title collapses cleanly; the id + close button stay readable. */
+.modal-title:empty {
+  display: none;
+}
+
+.modal-sub {
+  margin: 0;
+  color: var(--ui-text-3);
+  font-family: var(--ui-font-mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 20px 24px 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+  margin: 0 auto;
+}
+
+.modal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+  align-items: start;
+  width: 100%;
+  max-width: 1180px;
+  min-width: 0;
+  margin: 0 auto;
+}
+
+.guest-modal-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+
+.guest-modal-grid > .readonly-line {
+  grid-column: 1 / -1;
+}
+
+.modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 16px 17px;
+  border: 1px solid var(--ui-border-soft);
+  border-radius: var(--ui-radius-md);
+  background-color: var(--ui-surface);
+  background-image: none;
+  color: var(--ui-text-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+  box-shadow: none;
+}
+
+.modal-section p,
+.modal-section dd,
+.modal-section li {
+  overflow-wrap: anywhere;
+}
+
+.modal-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ui-text-3);
+  font-family: var(--ui-font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.modal-section-title::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 2px;
+  border-radius: var(--ui-radius-pill);
+  background-color: var(--ui-accent-strong);
+}
+
+/* Restore list semantics inside the generated-effects list. */
+.modal-effects {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc outside;
+  color: var(--ui-text-2);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.modal-effects li {
+  padding-left: 2px;
+}
+
+.modal-effects li::marker {
+  color: var(--ui-accent);
+}
+
+.modal-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 24px 16px;
+  border-top: 1px solid var(--ui-divider);
+  background-color: var(--ui-surface-muted);
+}
+
+/* ==========================================================================
+   4. Guest / container drawer detail primitives
+   ========================================================================== */
+
+.note-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 13px;
+  border: 1px solid var(--ui-warn-border);
+  border-radius: var(--ui-radius-md);
+  background-color: var(--ui-warn-bg);
+  color: var(--ui-warn-ink);
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  box-shadow: inset 3px 0 0 var(--ui-warn);
+}
+
+.readonly-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border-soft);
+  border-radius: var(--ui-radius-md);
+  background-color: var(--ui-surface-inset);
+  color: var(--ui-text-3);
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.readonly-line .od-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ui-text-3);
+  vertical-align: 0;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: minmax(64px, auto) minmax(0, 1fr);
+  gap: 7px 14px;
+  align-items: baseline;
+  margin: 0;
+}
+
+.kv dt {
+  color: var(--ui-text-3);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.005em;
+}
+
+.kv dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ui-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.port-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.port-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 3px 9px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-pill);
+  background-color: var(--ui-surface-inset);
+  color: var(--ui-text-2);
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.usages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.usage-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 6px;
+}
+
+.usage-label {
+  flex: none;
+  color: var(--ui-text-3);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.usage-val {
+  min-width: 0;
+  color: var(--ui-text-2);
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
+   5. Responsive + touch refinements
+   ========================================================================== */
+
+/* 16px fields prevent iOS focus zoom; 44px targets keep the toolbar usable. */
+@media (max-width: 760px) {
+  .field-label {
+    font-size: 12px;
+  }
+
+  .field.search-field {
+    flex-basis: 100%;
+  }
+
+  .input,
+  .select {
+    min-height: 44px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-size: 16px;
+  }
+
+  .select {
+    padding-right: 38px;
+  }
+}
+
+/* Phones: full-screen modal sheet, safe-area aware chrome. */
+@media (max-width: 640px) {
+  dialog.modal-screen {
+    padding: 0;
+  }
+
+  .modal-shell {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background-color: var(--ui-surface-solid);
+    background-image: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .modal-head {
+    gap: 10px;
+    padding:
+      calc(16px + env(safe-area-inset-top, 0px))
+      calc(16px + env(safe-area-inset-right, 0px))
+      14px
+      calc(16px + env(safe-area-inset-left, 0px));
+  }
+
+  .modal-body {
+    padding:
+      16px
+      calc(16px + env(safe-area-inset-right, 0px))
+      20px
+      calc(16px + env(safe-area-inset-left, 0px));
+  }
+
+  .modal-shell:not(.has-foot) .modal-body {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .modal-foot {
+    padding:
+      12px
+      calc(16px + env(safe-area-inset-right, 0px))
+      calc(14px + env(safe-area-inset-bottom, 0px))
+      calc(16px + env(safe-area-inset-left, 0px));
+  }
+
+  .modal-grid,
+  .guest-modal-grid {
+    gap: 12px;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Narrow phones: compact sheet paddings and wrapping footer buttons. */
+@media (max-width: 480px) {
+  .modal-head {
+    padding-top: calc(14px + env(safe-area-inset-top, 0px));
+    padding-bottom: 12px;
+  }
+
+  .modal-body {
+    padding-top: 14px;
+  }
+
+  .modal-title {
+    font-size: 18px;
+  }
+
+  .modal-section {
+    gap: 8px;
+    padding: 13px 13px 14px;
+    border-radius: var(--ui-radius-md);
+  }
+
+  .kv {
+    gap: 6px 12px;
+  }
+
+  .modal-foot {
+    justify-content: stretch;
+    gap: 8px;
+  }
+
+  .modal-foot .btn {
+    flex: 1 1 130px;
+    min-height: 42px;
+    padding-inline: 12px;
+  }
+}
+
+/* Touch devices: every interactive control reaches a comfortable target size. */
+@media (pointer: coarse) {
+  .btn {
+    min-height: 42px;
+    padding-inline: 16px;
+  }
+
+  .btn-sm {
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .input,
+  .select {
+    min-height: 44px;
+  }
+
+  .port-chip {
+    min-height: 28px;
+    padding-inline: 10px;
+  }
+}
