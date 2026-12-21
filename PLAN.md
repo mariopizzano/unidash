@@ -257,6 +257,14 @@ Delivered in this pass:
     MCP write tool, including write plugin tools, to be hidden and denied while
     read tools stay available; audited as `mcp.safe_mode`, survives restarts,
     reported in `initialize` instructions; 146 tests green.
+  - Plugin write capabilities v1.1.0: Jellyfin (users list/create/delete,
+    password, enable/disable, library refresh), Immich (admin users
+    create/update/delete, queues, pause/resume, manual jobs) and Garage
+    (buckets/keys create/delete, website access, quotas, keys list/info);
+    dashboard **Users & admin** / **Queues & users** / **Buckets & keys** tabs
+    with confirmation forms; `httpRaw` now sends an explicit Content-Length for
+    bodies on every method (fixes DELETE/PUT JSON bodies); tool argument
+    validator now applies `enum` alongside `type`.
 
 Pending:
 
