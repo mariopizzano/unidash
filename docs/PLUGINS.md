@@ -20,10 +20,10 @@ plugins for this lab's stack:
 | `uptime-kuma` | Public status page overview, monitor status, ping, 24h/30d uptime | `url`, `slug` | - |
 | `cloudflare` | Zones, DNS records, Cloudflare Tunnels | `apiToken` (secret) | `accountId`, `apiBase` |
 | `home-assistant` | Entity overview, entity search, service calls (write) | `url`, `token` (secret) | `insecureTls` |
-| `jellyfin` | Server info, item counts, sessions, libraries | `url`, `apiKey` (secret) | `insecureTls` |
-| `immich` | Server version, asset counts, storage, per-user usage | `url`, `apiKey` (secret) | `insecureTls` |
-| `garage` | Cluster health, nodes, buckets, bucket details (Admin API v2) | `url`, `adminToken` (secret) | `insecureTls` |
-| `vaultwarden` | Liveness, version, client config, optional admin user list | `url` | `adminToken` (secret), `insecureTls` |
+| `jellyfin` | Server info, counts, sessions, libraries; write: create/delete users, set password, enable/disable user, refresh library | `url`, `apiKey` (secret admin key) | `insecureTls` |
+| `immich` | Overview, storage, users; write: create/update/delete users, pause/resume queues, run manual jobs | `url`, `apiKey` (secret admin key) | `insecureTls` |
+| `garage` | Cluster health, nodes, buckets, keys; write: create/delete buckets and keys, update website access and quotas (Admin API v2) | `url`, `adminToken` (secret) | `insecureTls` |
+| `vaultwarden` | Liveness, version, client config, optional admin user list (read-only by design) | `url` | `adminToken` (secret), `insecureTls` |
 
 Nginx Proxy Manager, Proxmox VE and Proxmox Backup Server are core
 integrations, not plugins.
@@ -391,8 +391,9 @@ browser and the page keeps unidash's CSP.
   - `table`: renders an array at dotted `path` (or the whole result) with
     `columns` (`key`, `label`, `format`, `toneMap`).
   - `form`: calls any declared tool (read or write) with field values. Field
-    types are `string`, `number`, `boolean`, `select` (with `options`);
-    optional `required`, `placeholder`, `help`, `default`. If `confirm` is set
+    types are `string`, `password`, `number`, `boolean`, `select` (with
+    `options`); optional `required`, `placeholder`, `help`, `default`. If
+    `confirm` is set
     the dashboard asks before submitting. The result is shown as JSON and the
     tab's sources reload.
   - `text`: static help text.
