@@ -12,6 +12,7 @@ import { ConsoleHub, type ConsoleTarget } from '../core/console.js';
 import { NpmError, NpmService } from '../core/npm.js';
 import { PluginError } from '../core/plugins/types.js';
 import { PluginService } from '../core/plugins/service.js';
+import { McpAccessControl } from '../core/mcp-access.js';
 import { WebSocketServer } from 'ws';
 import { buildRetentionReport } from '../core/retention.js';
 import {
@@ -99,7 +100,14 @@ export function createServer(ctx: AppContext): http.Server {
       env: process.env,
     });
   if (!ctx.plugins) void plugins.init().catch((e: unknown) => ctx.log.warn('plugin.init.failed', { error: e }));
-  const mcp = createMcpHandler({ ctx, plugins, npm, consoleHub, auth });
+  const mcpAccess = new McpAccessControl({
+    dataDir: ctx.config.server.dataDir,
+    mcpEnabled: Boolean(ctx.config.mcp?.token),
+    allowWriteConfigured: ctx.config.mcp?.allowWrite === true,
+    audit: ctx.audit,
+    log: ctx.log,
+  });
+  const mcp = createMcpHandler({ ctx, plugins, mcpAccess, npm, consoleHub, auth });
 
   function actorFor(req: IncomingMessage): string {
     const session = auth.sessionFromCookie(req.headers.cookie);
@@ -152,6 +160,8 @@ export function createServer(ctx: AppContext): http.Server {
     { method: 'GET', path: '/api/v1/orphans', handler: handleOrphans },
     { method: 'GET', path: '/api/v1/retention', handler: handleRetention },
     { method: 'GET', path: '/api/v1/alerts', handler: handleAlerts },
+    { method: 'GET', path: '/api/v1/mcp/status', handler: handleMcpStatus },
+    { method: 'POST', path: '/api/v1/mcp/safe-mode', handler: handleMcpSafeMode },
     { method: 'GET', path: '/api/v1/plugins', handler: handlePluginsList },
     { method: 'POST', path: '/api/v1/plugins/registry/refresh', handler: handlePluginsRefresh },
     { method: 'POST', path: '/api/v1/plugins/install', handler: handlePluginInstall },
@@ -715,6 +725,16 @@ export function createServer(ctx: AppContext): http.Server {
 
   async function handleAlerts(req: IncomingMessage, res: ServerResponse): Promise<void> {
     sendJson(req, res, 200, ctx.alerts.status());
+  }
+
+  async function handleMcpStatus(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    sendJson(req, res, 200, mcpAccess.state());
+  }
+
+  async function handleMcpSafeMode(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const body = asObject(await readJsonBody(req));
+    if (typeof body.enabled !== 'boolean') throw new RequestError(400, 'enabled must be a boolean');
+    sendJson(req, res, 200, await mcpAccess.setSafeMode(body.enabled, actorFor(req)));
   }
 
   async function handlePluginsList(req: IncomingMessage, res: ServerResponse): Promise<void> {
