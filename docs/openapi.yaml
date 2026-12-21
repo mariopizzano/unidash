@@ -1,0 +1,1511 @@
+openapi: 3.0.3
+info:
+  title: unidash API
+  version: "2"
+  description: |
+    Aggregation API for Proxmox VE clusters, Proxmox Backup Server instances and
+    Linux hosts. The payload is normalized: no raw provider shape is exposed.
+    `schemaVersion` is 2. Write actions are optional, capability-gated and
+    require a separate read-write token.
+servers:
+  - url: http://127.0.0.1:8787
+paths:
+  /health:
+    get:
+      summary: Aggregate and per-source health
+      responses:
+        "200":
+          description: All configured sources are healthy or degraded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: A required source is down
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /api/v1/snapshot:
+    get:
+      summary: Full snapshot
+      responses:
+        "200":
+          description: Current snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Snapshot"
+  /api/v1/sources:
+    get:
+      summary: Configured sources and their health
+      responses:
+        "200":
+          description: Source list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourcesResponse"
+  /api/v1/inventory:
+    get:
+      summary: Resources and stats
+      responses:
+        "200":
+          description: Inventory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryResponse"
+  /api/v1/coverage:
+    get:
+      summary: Backup coverage matrix
+      responses:
+        "200":
+          description: Coverage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoverageResponse"
+  /api/v1/tasks:
+    get:
+      summary: Recent tasks
+      responses:
+        "200":
+          description: Tasks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TasksResponse"
+  /api/v1/findings:
+    get:
+      summary: Rule-based findings
+      responses:
+        "200":
+          description: Findings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FindingsResponse"
+  /api/v1/capabilities:
+    get:
+      summary: Per-source actions allowed by the read-write token
+      responses:
+        "200":
+          description: Capabilities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilitiesResponse"
+  /api/v1/actions:
+    get:
+      summary: Recent actions
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Actions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionsResponse"
+    post:
+      summary: Create a pending action with a mandatory dry-run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActionRequest"
+      responses:
+        "201":
+          description: Pending action and one-time confirmation token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionCreation"
+        "400":
+          description: Invalid body
+        "403":
+          description: Action not allowed
+        "409":
+          description: Resource lock held
+        "422":
+          description: Invalid type or params
+  /api/v1/actions/{id}:
+    get:
+      summary: Action state
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Action
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResponse"
+        "404":
+          description: Not found
+  /api/v1/actions/{id}/confirm:
+    post:
+      summary: Confirm and execute with the one-time token
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmRequest"
+      responses:
+        "200":
+          description: Running action with UPID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResponse"
+        "403":
+          description: Invalid token or action no longer allowed
+        "409":
+          description: Action not pending or resource locked
+        "410":
+          description: Confirmation window expired
+        "502":
+          description: Provider rejected execution
+  /api/v1/orphans:
+    get:
+      summary: PBS snapshots without a matching guest on the linked PVE
+      responses:
+        "200":
+          description: Orphan proposal (read-only)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrphansResponse"
+  /api/v1/retention:
+    get:
+      summary: Retention report over the current snapshot
+      responses:
+        "200":
+          description: Retention report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetentionReport"
+  /api/v1/alerts:
+    get:
+      summary: Alert configuration and last run without secrets
+      responses:
+        "200":
+          description: Alert status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertStatus"
+  /api/v1/jobs:
+    get:
+      summary: Recent backup jobs
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsResponse"
+    post:
+      summary: Create a pending backup orchestration job with a dry-run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobRequest"
+      responses:
+        "201":
+          description: Pending job and one-time confirmation token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobCreation"
+        "400":
+          description: Invalid body
+        "403":
+          description: Job not allowed
+        "409":
+          description: A job is already running for this link
+        "422":
+          description: Invalid link, storage or datastore
+  /api/v1/jobs/{id}:
+    get:
+      summary: Job state
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobResponse"
+        "404":
+          description: Not found
+  /api/v1/jobs/{id}/confirm:
+    post:
+      summary: Confirm and run the job with the one-time token
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmRequest"
+      responses:
+        "200":
+          description: Running job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobResponse"
+        "403":
+          description: Invalid token
+        "409":
+          description: Not pending or another job is running
+        "410":
+          description: Confirmation window expired
+  /api/v1/audit:
+    get:
+      summary: Audit events
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 50
+      responses:
+        "200":
+          description: Audit events
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditEvent"
+  /api/v1/events:
+    get:
+      summary: Server-sent events with the full snapshot
+      responses:
+        "200":
+          description: text/event-stream; the first event is the current snapshot
+          content:
+            text/event-stream:
+              schema:
+                type: string
+  /api/v1/pbs/overview:
+    get:
+      summary: PBS node metrics, datastore usage, dedup/GC stats and config summary
+      parameters:
+        - name: source
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: PBS overview
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [generatedAt, sources]
+                properties:
+                  generatedAt:
+                    type: string
+                  sources:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+  /api/v1/pbs/s3:
+    get:
+      summary: List PBS S3 endpoints (secrets are never returned)
+      parameters:
+        - name: source
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: S3 endpoints
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [source, endpoints]
+                properties:
+                  source:
+                    type: string
+                  endpoints:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PbsS3Endpoint"
+    post:
+      summary: Create a PBS S3 endpoint (requires pbsAdmin and Sys.Modify on /system/s3-endpoint)
+      parameters:
+        - name: source
+          in: query
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PbsS3Input"
+      responses:
+        "201":
+          description: Created endpoint
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  endpoint:
+                    $ref: "#/components/schemas/PbsS3Endpoint"
+        "403":
+          description: PBS admin disabled or missing permission
+  /api/v1/pbs/s3/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: source
+        in: query
+        required: true
+        schema:
+          type: string
+    put:
+      summary: Update a PBS S3 endpoint (omit secretKey to keep the stored secret)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PbsS3Input"
+      responses:
+        "200":
+          description: Updated endpoint
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  endpoint:
+                    $ref: "#/components/schemas/PbsS3Endpoint"
+    delete:
+      summary: Delete a PBS S3 endpoint
+      responses:
+        "200":
+          description: Deleted
+  /api/v1/pbs/s3/{id}/list-buckets:
+    get:
+      summary: List buckets accessible by a PBS S3 endpoint
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: source
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Bucket names
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [source, id, buckets]
+                properties:
+                  source:
+                    type: string
+                  id:
+                    type: string
+                  buckets:
+                    type: array
+                    items:
+                      type: string
+components:
+  schemas:
+    PbsS3Endpoint:
+      type: object
+      required: [id, endpoint]
+      properties:
+        id:
+          type: string
+        endpoint:
+          type: string
+        accessKey:
+          type: string
+        region:
+          type: string
+        port:
+          type: integer
+        fingerprint:
+          type: string
+        pathStyle:
+          type: boolean
+        useNodeProxy:
+          type: boolean
+        providerQuirks:
+          type: string
+    PbsS3Input:
+      type: object
+      properties:
+        id:
+          type: string
+        endpoint:
+          type: string
+        accessKey:
+          type: string
+        secretKey:
+          type: string
+          writeOnly: true
+        region:
+          type: string
+        port:
+          type: integer
+        fingerprint:
+          type: string
+        pathStyle:
+          type: boolean
+        useNodeProxy:
+          type: boolean
+        providerQuirks:
+          type: string
+    Usage:
+      type: object
+      required: [used, max]
+      properties:
+        used:
+          type: number
+        max:
+          type: number
+    NullableNumber:
+      oneOf:
+        - type: number
+        - type: "null"
+    Address:
+      type: object
+      required: [label, value]
+      properties:
+        label:
+          type: string
+        value:
+          type: string
+    GuestOverlay:
+      type: object
+      properties:
+        role:
+          type: string
+        ports:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Address"
+        managed:
+          type: boolean
+    BackupStateSource:
+      type: object
+      required: [key, label, failureDomain, copies, lastAt, fresh]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        failureDomain:
+          type: string
+        copies:
+          type: integer
+        lastAt:
+          $ref: "#/components/schemas/NullableNumber"
+        fresh:
+          type: boolean
+        verifyState:
+          type: string
+          enum: [ok, failed, unknown]
+    BackupState:
+      type: object
+      required: [state, domains, sources, newestAt]
+      properties:
+        state:
+          type: string
+          enum: [redundant, single, stale, missing]
+        domains:
+          type: array
+          items:
+            type: string
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupStateSource"
+        newestAt:
+          $ref: "#/components/schemas/NullableNumber"
+    Resource:
+      type: object
+      required: [uid, source, sourceType, kind, name, status, tags]
+      properties:
+        uid:
+          type: string
+        source:
+          type: string
+        sourceType:
+          type: string
+          enum: [pve, pbs, ssh-host]
+        kind:
+          type: string
+          enum: [node, ct, vm, datastore, host, container]
+        name:
+          type: string
+        status:
+          type: string
+          enum: [running, stopped, paused, unknown, error]
+        node:
+          type: string
+        vmid:
+          type: integer
+        guestUid:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        cpu:
+          $ref: "#/components/schemas/Usage"
+        mem:
+          $ref: "#/components/schemas/Usage"
+        disk:
+          $ref: "#/components/schemas/Usage"
+        uptime:
+          type: number
+        template:
+          type: boolean
+        content:
+          type: array
+          items:
+            type: string
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Address"
+        backup:
+          $ref: "#/components/schemas/BackupState"
+        overlay:
+          $ref: "#/components/schemas/GuestOverlay"
+        stale:
+          type: boolean
+    Task:
+      type: object
+      required: [id, provider, sourceType, type, status, startedAt, endedAt]
+      properties:
+        id:
+          type: string
+        provider:
+          type: string
+        sourceType:
+          type: string
+          enum: [pve, pbs, ssh-host]
+        node:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+          enum: [ok, error, running, unknown]
+        startedAt:
+          $ref: "#/components/schemas/NullableNumber"
+        endedAt:
+          $ref: "#/components/schemas/NullableNumber"
+        user:
+          type: string
+        vmid:
+          type: integer
+        summary:
+          type: string
+    Health:
+      type: object
+      required: [source, type, state, configured, required, detail, checkedAt, stale]
+      properties:
+        source:
+          type: string
+        type:
+          type: string
+          enum: [pve, pbs, ssh-host]
+        state:
+          type: string
+          enum: [ok, degraded, down, disabled]
+        configured:
+          type: boolean
+        required:
+          type: boolean
+        detail:
+          type: string
+        version:
+          type: string
+        latencyMs:
+          type: number
+        checkedAt:
+          type: string
+          format: date-time
+        lastOkAt:
+          type: string
+          format: date-time
+        stale:
+          type: boolean
+        ageSeconds:
+          type: number
+    Finding:
+      type: object
+      required: [id, code, severity, title, text, params, refs]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low, info]
+        title:
+          type: string
+        text:
+          type: string
+        params:
+          type: object
+          additionalProperties: true
+        refs:
+          type: array
+          items:
+            type: string
+    CoverageCounts:
+      type: object
+      required: [redundant, single, stale, missing]
+      properties:
+        redundant:
+          type: integer
+        single:
+          type: integer
+        stale:
+          type: integer
+        missing:
+          type: integer
+    BackupUsage:
+      type: object
+      required: [source, label, used, total, pct]
+      properties:
+        source:
+          type: string
+        label:
+          type: string
+        used:
+          type: number
+        total:
+          type: number
+        pct:
+          type: number
+    SnapshotStats:
+      type: object
+      required: [guests, ct, vm, running, stopped, coverage, tasksFailed24h, backupUsage]
+      properties:
+        guests:
+          type: integer
+        ct:
+          type: integer
+        vm:
+          type: integer
+        running:
+          type: integer
+        stopped:
+          type: integer
+        coverage:
+          $ref: "#/components/schemas/CoverageCounts"
+        tasksFailed24h:
+          type: integer
+        backupUsage:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupUsage"
+    SourceSummary:
+      type: object
+      required: [id, type, state, required]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [pve, pbs, ssh-host]
+        state:
+          type: string
+          enum: [ok, degraded, down, disabled]
+        required:
+          type: boolean
+    Snapshot:
+      type: object
+      required: [schemaVersion, generatedAt, partial, health, sources, resources, tasks, findings, orphans, stats]
+      properties:
+        schemaVersion:
+          type: integer
+          enum: [2]
+        generatedAt:
+          type: string
+          format: date-time
+        partial:
+          type: boolean
+        health:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Health"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceSummary"
+        resources:
+          type: array
+          items:
+            $ref: "#/components/schemas/Resource"
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/Task"
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Finding"
+        orphans:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrphanSnapshot"
+        stats:
+          $ref: "#/components/schemas/SnapshotStats"
+    ActionTarget:
+      type: object
+      required: [uid, source, sourceType, kind, name]
+      properties:
+        uid:
+          type: string
+        source:
+          type: string
+        sourceType:
+          type: string
+          enum: [pve, pbs, ssh-host]
+        kind:
+          type: string
+          enum: [node, ct, vm, datastore, host, container]
+        name:
+          type: string
+        vmid:
+          type: integer
+        node:
+          type: string
+    ActionParams:
+      type: object
+      additionalProperties: false
+      properties:
+        storage:
+          type: string
+        datastore:
+          type: string
+        namespace:
+          type: string
+        vmid:
+          type: integer
+        backupType:
+          type: string
+          enum: [ct, vm]
+        backupTime:
+          type: integer
+        timeoutSeconds:
+          type: integer
+        force:
+          type: boolean
+        container:
+          type: string
+        snapshotName:
+          type: string
+        description:
+          type: string
+    ActionDryRun:
+      type: object
+      required: [summary, target, effects, warnings, willOverwrite]
+      properties:
+        summary:
+          type: string
+        target:
+          $ref: "#/components/schemas/ActionTarget"
+        effects:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        willOverwrite:
+          type: array
+          items:
+            type: string
+    ActionCapability:
+      type: object
+      required: [action, allowed]
+      properties:
+        action:
+          type: string
+          enum: [vzdump, start, shutdown, stop, reboot, pbs-verify, pbs-forget, docker-start, docker-stop, docker-restart, task-stop, snapshot-create, snapshot-delete, snapshot-rollback, ct-create, ct-delete, vm-create, vm-delete, restore-ct, restore-vm, pbs-prune, pbs-gc, pbs-prune-store, pbs-store-create, pbs-store-update, pbs-store-delete]
+        allowed:
+          type: boolean
+        reason:
+          type: string
+    Capabilities:
+      type: object
+      required: [source, type, readOnlyToken, actions, checkedAt]
+      properties:
+        source:
+          type: string
+        type:
+          type: string
+          enum: [pve, pbs, ssh-host]
+        readOnlyToken:
+          type: boolean
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionCapability"
+        checkedAt:
+          type: string
+        error:
+          type: string
+    CapabilitiesResponse:
+      type: object
+      required: [generatedAt, sources]
+      properties:
+        generatedAt:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/Capabilities"
+    ActionRecord:
+      type: object
+      required: [id, type, source, target, params, state, dryRun, createdAt, expiresAt, confirmExpiresAt]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [vzdump, start, shutdown, stop, reboot, pbs-verify, pbs-forget, docker-start, docker-stop, docker-restart, task-stop, snapshot-create, snapshot-delete, snapshot-rollback, ct-create, ct-delete, vm-create, vm-delete, restore-ct, restore-vm, pbs-prune, pbs-gc, pbs-prune-store, pbs-store-create, pbs-store-update, pbs-store-delete]
+        source:
+          type: string
+        target:
+          $ref: "#/components/schemas/ActionTarget"
+        params:
+          $ref: "#/components/schemas/ActionParams"
+        state:
+          type: string
+          enum: [pending, running, succeeded, failed, expired]
+        dryRun:
+          $ref: "#/components/schemas/ActionDryRun"
+        createdAt:
+          type: string
+        expiresAt:
+          type: string
+        confirmExpiresAt:
+          type: string
+        confirmedAt:
+          type: string
+        startedAt:
+          type: string
+        endedAt:
+          type: string
+        upid:
+          type: string
+        node:
+          type: string
+        result:
+          type: string
+        error:
+          type: string
+    ActionCreation:
+      type: object
+      required: [action, confirmToken, confirmExpiresAt]
+      properties:
+        action:
+          $ref: "#/components/schemas/ActionRecord"
+        confirmToken:
+          type: string
+        confirmExpiresAt:
+          type: string
+    ActionsResponse:
+      type: object
+      required: [actions]
+      properties:
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionRecord"
+    ActionResponse:
+      type: object
+      required: [action]
+      properties:
+        action:
+          $ref: "#/components/schemas/ActionRecord"
+    ActionRequest:
+      type: object
+      required: [type, uid]
+      properties:
+        type:
+          type: string
+          enum: [vzdump, start, shutdown, stop, reboot, pbs-verify, pbs-forget, docker-start, docker-stop, docker-restart, task-stop, snapshot-create, snapshot-delete, snapshot-rollback, ct-create, ct-delete, vm-create, vm-delete, restore-ct, restore-vm, pbs-prune, pbs-gc, pbs-prune-store, pbs-store-create, pbs-store-update, pbs-store-delete]
+        uid:
+          type: string
+        params:
+          $ref: "#/components/schemas/ActionParams"
+    ConfirmRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+    CoverageLink:
+      type: object
+      required: [pve, pbs]
+      properties:
+        pve:
+          type: string
+        pbs:
+          type: string
+        datastores:
+          type: array
+          items:
+            type: string
+    OrphanSnapshot:
+      type: object
+      required: [source, sourceKey, datastore, vmid, copies, lastAt]
+      properties:
+        source:
+          type: string
+        sourceKey:
+          type: string
+        datastore:
+          type: string
+        vmid:
+          type: integer
+        copies:
+          type: integer
+        lastAt:
+          $ref: "#/components/schemas/NullableNumber"
+    OrphansResponse:
+      type: object
+      required: [generatedAt, orphans]
+      properties:
+        generatedAt:
+          type: string
+        orphans:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrphanSnapshot"
+    RetentionGuestSource:
+      type: object
+      required: [key, label, failureDomain, copies, lastAt, fresh]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        failureDomain:
+          type: string
+        copies:
+          type: integer
+        lastAt:
+          $ref: "#/components/schemas/NullableNumber"
+        fresh:
+          type: boolean
+        verifyState:
+          type: string
+          enum: [ok, failed, unknown]
+    RetentionGuest:
+      type: object
+      required: [uid, source, vmid, name, kind, status, state, newestAt, ageDays, copies, sources]
+      properties:
+        uid:
+          type: string
+        source:
+          type: string
+        vmid:
+          oneOf:
+            - type: integer
+            - type: "null"
+        name:
+          type: string
+        kind:
+          type: string
+        status:
+          type: string
+        state:
+          type: string
+        newestAt:
+          $ref: "#/components/schemas/NullableNumber"
+        ageDays:
+          oneOf:
+            - type: number
+            - type: "null"
+        copies:
+          type: object
+          required: [total, fresh]
+          properties:
+            total:
+              type: integer
+            fresh:
+              type: integer
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/RetentionGuestSource"
+        verifyState:
+          type: string
+          enum: [ok, failed, unknown]
+    RetentionSource:
+      type: object
+      required: [key, label, failureDomain, guests, copies, lastAt]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        failureDomain:
+          type: string
+        guests:
+          type: integer
+        copies:
+          type: integer
+        lastAt:
+          $ref: "#/components/schemas/NullableNumber"
+    RetentionReport:
+      type: object
+      required: [generatedAt, policy, summary, guests, sources, datastores]
+      properties:
+        generatedAt:
+          type: string
+        policy:
+          type: object
+          required: [maxAgeDays, minFailureDomains]
+          properties:
+            maxAgeDays:
+              type: number
+            minFailureDomains:
+              type: integer
+        summary:
+          type: object
+          required: [guests, redundant, single, stale, missing, oldestAgeDays, newestAgeDays, orphans]
+          properties:
+            guests:
+              type: integer
+            redundant:
+              type: integer
+            single:
+              type: integer
+            stale:
+              type: integer
+            missing:
+              type: integer
+            oldestAgeDays:
+              oneOf:
+                - type: number
+                - type: "null"
+            newestAgeDays:
+              oneOf:
+                - type: number
+                - type: "null"
+            orphans:
+              type: integer
+        guests:
+          type: array
+          items:
+            $ref: "#/components/schemas/RetentionGuest"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/RetentionSource"
+        datastores:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupUsage"
+    AlertDelivery:
+      type: object
+      required: [target, finding, ok]
+      properties:
+        target:
+          type: string
+        finding:
+          type: string
+        ok:
+          type: boolean
+        status:
+          type: integer
+        error:
+          type: string
+    AlertStatus:
+      type: object
+      required: [enabled, minSeverity, repeatHours, retryMinutes, targets]
+      properties:
+        enabled:
+          type: boolean
+        minSeverity:
+          type: string
+          enum: [critical, high, medium, low, info]
+        repeatHours:
+          type: number
+        retryMinutes:
+          type: number
+        targets:
+          type: array
+          items:
+            type: object
+            required: [id, type]
+            properties:
+              id:
+                type: string
+              type:
+                type: string
+                enum: [ntfy, telegram, gotify]
+        lastRun:
+          type: object
+          required: [at, evaluated, sent, skipped, failed, deliveries]
+          properties:
+            at:
+              type: string
+            evaluated:
+              type: integer
+            sent:
+              type: integer
+            skipped:
+              type: integer
+            failed:
+              type: integer
+            deliveries:
+              type: array
+              items:
+                $ref: "#/components/schemas/AlertDelivery"
+    JobTarget:
+      type: object
+      required: [uid, vmid, name, kind, backupState, status]
+      properties:
+        uid:
+          type: string
+        vmid:
+          type: integer
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [ct, vm]
+        backupState:
+          type: string
+          enum: [missing, stale]
+        status:
+          type: string
+          enum: [pending, backing-up, verifying, backed-up, verified, failed, skipped]
+        actionId:
+          type: string
+        verifyActionId:
+          type: string
+        upid:
+          type: string
+        error:
+          type: string
+    JobDryRun:
+      type: object
+      required: [summary, link, storage, verify, targets, effects, warnings, willOverwrite]
+      properties:
+        summary:
+          type: string
+        link:
+          $ref: "#/components/schemas/CoverageLink"
+        storage:
+          type: string
+        pbsDatastore:
+          type: string
+        verify:
+          type: boolean
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobTarget"
+        effects:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        willOverwrite:
+          type: array
+          items:
+            type: string
+    JobRecord:
+      type: object
+      required: [id, type, state, link, storage, verify, targets, dryRun, createdAt, expiresAt, confirmExpiresAt]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [backup-missing]
+        state:
+          type: string
+          enum: [pending, running, succeeded, partial, failed, expired]
+        link:
+          $ref: "#/components/schemas/CoverageLink"
+        storage:
+          type: string
+        pbsDatastore:
+          type: string
+        verify:
+          type: boolean
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobTarget"
+        dryRun:
+          $ref: "#/components/schemas/JobDryRun"
+        createdAt:
+          type: string
+        expiresAt:
+          type: string
+        confirmExpiresAt:
+          type: string
+        startedAt:
+          type: string
+        endedAt:
+          type: string
+        result:
+          type: object
+          required: [backedUp, verified, failed, skipped]
+          properties:
+            backedUp:
+              type: integer
+            verified:
+              type: integer
+            failed:
+              type: integer
+            skipped:
+              type: integer
+    JobCreation:
+      type: object
+      required: [job, confirmToken, confirmExpiresAt]
+      properties:
+        job:
+          $ref: "#/components/schemas/JobRecord"
+        confirmToken:
+          type: string
+        confirmExpiresAt:
+          type: string
+    JobRequest:
+      type: object
+      required: [type, pve, pbs, storage]
+      properties:
+        type:
+          type: string
+          enum: [backup-missing]
+        pve:
+          type: string
+        pbs:
+          type: string
+        storage:
+          type: string
+        pbsDatastore:
+          type: string
+        verify:
+          type: boolean
+    JobResponse:
+      type: object
+      required: [job]
+      properties:
+        job:
+          $ref: "#/components/schemas/JobRecord"
+    JobsResponse:
+      type: object
+      required: [jobs]
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobRecord"
+    HealthResponse:
+      type: object
+      required: [status, uptimeSeconds, lastSnapshot, partial, providers]
+      properties:
+        status:
+          type: string
+          enum: [starting, ok, degraded, down]
+        uptimeSeconds:
+          type: integer
+        lastSnapshot:
+          oneOf:
+            - type: string
+            - type: "null"
+        partial:
+          type: boolean
+        providers:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Health"
+    SourcesResponse:
+      type: object
+      required: [generatedAt, schemaVersion, sources]
+      properties:
+        generatedAt:
+          type: string
+        schemaVersion:
+          type: integer
+        sources:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+    InventoryResponse:
+      type: object
+      required: [generatedAt, stats, resources]
+      properties:
+        generatedAt:
+          type: string
+        stats:
+          $ref: "#/components/schemas/SnapshotStats"
+        resources:
+          type: array
+          items:
+            $ref: "#/components/schemas/Resource"
+    CoverageGuest:
+      type: object
+      additionalProperties: true
+      required: [uid, source, name, kind, status, backup]
+      properties:
+        uid:
+          type: string
+        source:
+          type: string
+        vmid:
+          type: integer
+        name:
+          type: string
+        kind:
+          type: string
+        status:
+          type: string
+        backup:
+          $ref: "#/components/schemas/BackupState"
+        role:
+          type: string
+    CoverageResponse:
+      type: object
+      required: [generatedAt, total, redundant, single, stale, missing, guests]
+      properties:
+        generatedAt:
+          type: string
+        total:
+          type: integer
+        redundant:
+          type: integer
+        single:
+          type: integer
+        stale:
+          type: integer
+        missing:
+          type: integer
+        guests:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoverageGuest"
+    TasksResponse:
+      type: object
+      required: [generatedAt, tasks]
+      properties:
+        generatedAt:
+          type: string
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/Task"
+    FindingsResponse:
+      type: object
+      required: [generatedAt, findings]
+      properties:
+        generatedAt:
+          type: string
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Finding"
+    AuditEvent:
+      type: object
+      additionalProperties: true
+      required: [ts, actor, action, result]
+      properties:
+        ts:
+          type: string
+        actor:
+          type: string
+        action:
+          type: string
+        target:
+          type: string
+        result:
+          type: string
+          enum: [ok, error]
+        detail:
+          type: string
