@@ -40,8 +40,8 @@
     {
       "id": "jellyfin",
       "name": "Jellyfin",
-      "version": "1.0.0",
-      "description": "Jellyfin server info, library counts, active sessions and libraries.",
+      "version": "1.1.0",
+      "description": "Jellyfin server overview, library and session monitoring, user administration and library refresh.",
       "author": "Mario Pizzano",
       "categories": [
         "media"
@@ -51,8 +51,8 @@
     {
       "id": "immich",
       "name": "Immich",
-      "version": "1.0.0",
-      "description": "Immich server version, photo/video counts, storage usage and per-user statistics.",
+      "version": "1.1.0",
+      "description": "Immich library and storage overview, queue controls, manual jobs and user administration.",
       "author": "Mario Pizzano",
       "categories": [
         "media",
@@ -63,8 +63,8 @@
     {
       "id": "garage",
       "name": "Garage S3",
-      "version": "1.0.0",
-      "description": "Garage cluster health, node status, buckets and bucket details through the Admin API v2.",
+      "version": "1.1.0",
+      "description": "Garage cluster health, nodes, buckets and access keys with guarded bucket/key administration through the Admin API v2.",
       "author": "Mario Pizzano",
       "categories": [
         "storage",

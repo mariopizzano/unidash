@@ -197,10 +197,10 @@ function PluginFormField({
       </span>
       <input
         className="pmx-input"
-        type={field.type === 'number' ? 'number' : 'text'}
+        type={field.type === 'number' ? 'number' : field.type === 'password' ? 'password' : 'text'}
         value={String(value)}
         placeholder={field.placeholder ?? ''}
-        autoComplete="off"
+        autoComplete={field.type === 'password' ? 'new-password' : 'off'}
         spellCheck={false}
         onChange={(event) => onChange(event.target.value)}
       />
