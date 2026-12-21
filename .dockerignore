@@ -1,0 +1,12 @@
+node_modules
+dist
+ui/node_modules
+ui/dist
+data
+.git
+.gitignore
+.env
+config/unidash.json
+config/overlay.json
+docs/instance
+*.log
