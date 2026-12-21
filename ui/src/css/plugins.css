@@ -361,6 +361,43 @@ a.pmx-btn {
   color: var(--ui-text);
 }
 
+/* MCP safe mode header switch */
+.mcp-safe-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ui-ok);
+  box-shadow: 0 0 0 2px var(--ui-ok-ring);
+}
+
+.pmx-header-btn.mcp-safe-btn.is-on {
+  border-color: var(--ui-warn-border);
+  background: var(--ui-warn-bg);
+  color: var(--ui-warn-ink);
+}
+
+.pmx-header-btn.mcp-safe-btn.is-on:hover:not(:disabled):not(:focus-visible) {
+  border-color: var(--ui-warn);
+  background: var(--ui-warn-bg);
+  color: var(--ui-warn-ink);
+}
+
+.pmx-header-btn.mcp-safe-btn.is-on .mcp-safe-dot {
+  background: var(--ui-warn);
+  box-shadow: 0 0 0 2px var(--ui-warn-ring);
+}
+
+@media (max-width: 640px) {
+  .pmx-header-btn.mcp-safe-btn {
+    padding: 0 8px;
+  }
+
+  .pmx-header-btn.mcp-safe-btn .mcp-safe-label {
+    display: none;
+  }
+}
+
 .pmx-views > .pmx-toolbar .pmx-panel-title h2 {
   margin: 0;
   font-size: 14px;

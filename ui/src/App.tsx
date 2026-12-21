@@ -56,6 +56,7 @@ import { Retention } from './components/Retention';
 import { Jobs } from './components/Jobs';
 import { Sources } from './components/Sources';
 import { ThemeToggle } from './components/ThemeToggle';
+import { McpSafeModeToggle } from './components/McpSafeModeToggle';
 
 const DC_TITLES: Record<DcSub, string> = {
   summary: 'Datacenter',
@@ -545,6 +546,7 @@ function Dashboard({ auth, onLoggedOut }: { auth: AuthMe; onLoggedOut: () => voi
               {snapshot ? fmtStamp(snapshot.generatedAt) : 'waiting for snapshot'}
             </span>
           </span>
+          <McpSafeModeToggle />
           <ThemeToggle />
           <button
             type="button"
