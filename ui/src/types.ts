@@ -829,3 +829,10 @@ export interface PluginsListing {
   registry: RegistrySummary;
   installed: InstalledPluginInfo[];
 }
+
+export interface McpAccessState {
+  enabled: boolean;
+  allowWrite: boolean;
+  safeMode: boolean;
+  writeEnabled: boolean;
+}
